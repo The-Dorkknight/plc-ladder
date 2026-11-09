@@ -1,0 +1,100 @@
+{
+ "retrieved": "2026-11-02",
+ "verified_on_hardware": false,
+ "serial": {
+  "baud": 9600,
+  "data": 7,
+  "parity": "E",
+  "stop": 1
+ },
+ "control": {
+  "ENQ": "05",
+  "ACK": "06",
+  "NAK": "15",
+  "STX": "02",
+  "ETX": "03"
+ },
+ "checksum": "low byte of sum of bytes after STX through ETX, 2 ASCII hex digits",
+ "commands": {
+  "0": "read",
+  "1": "write",
+  "7": "force on",
+  "8": "force off",
+  "E00": "read config/status",
+  "E10": "write config",
+  "E01": "read program/params",
+  "E11": "write program",
+  "B": "end of download",
+  "E77/E87": "unexplained pair around write"
+ },
+ "model_codes_0E02": {
+  "C256": "FX1S",
+  "6266": "FX1N"
+ },
+ "run_status": {
+  "addr_FX1S": "01E0",
+  "addr_FX1N": "01C0",
+  "09": "running",
+  "0A": "stopped"
+ },
+ "memory_map": {
+  "params": [
+   "8000",
+   "802E"
+  ],
+  "program": "805C",
+  "unknown": "0E06"
+ },
+ "base_addr": {
+  "S": "0000",
+  "X": "0080",
+  "Y": "00A0",
+  "T": "00C0",
+  "M": "0100",
+  "C": "01C0",
+  "Tcoil": "02C0",
+  "Tval": "0800",
+  "Cval": "0A00",
+  "C32": "0C00",
+  "Dspecial": "0E00",
+  "D": "1000"
+ },
+ "frames_ok": {
+  "fx1s_read_01E0": "02 30 30 31 45 30 30 31 03 36 41",
+  "fx1s_model_read": "02 30 30 45 30 32 30 32 03 36 43",
+  "write_end": "02 42 03 34 35"
+ },
+ "force_type_codes": {
+  "FX0N": {
+   "S": "00",
+   "X": "04",
+   "Y": "05",
+   "T": "06",
+   "C": "0E",
+   "M": "08"
+  },
+  "FX1N_E_prefix": {
+   "S": "14",
+   "X": "12",
+   "Y": "0C",
+   "T": "10",
+   "C": "0F",
+   "M": "00"
+  }
+ },
+ "write_base_addr": {
+  "FX0N": {
+   "D": "1000",
+   "T": "0800",
+   "C": "0A00"
+  },
+  "FX1N": {
+   "D": "04000",
+   "T": "01000",
+   "C": "00A00"
+  }
+ },
+ "captured_frames_checked": {
+  "gkong_105040": "60 of 60 checksums OK"
+ }
+}

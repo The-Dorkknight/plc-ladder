@@ -1,0 +1,1 @@
+pyserial>=3.5   # only needed on Windows to talk to a real PLC; the launcher installs it for you

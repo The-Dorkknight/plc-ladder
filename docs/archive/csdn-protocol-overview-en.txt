@@ -1,0 +1,96 @@
+# CSDN FX protocol overview - machine translation (user's capture, 2026-11-02). Translation is automatic; check against csdn-protocol-overview-raw.txt (Chinese).
+# Translation slips: 'Odd/Even: even' = even parity; 'sum of accumulations to ETX starting from the last byte of STX' = sum starts at the byte AFTER STX; 'Yard age' = 'coding age' (site boilerplate).
+
+Mitsubishi FX Overview of Series PLC Programming Port Communication Protocols
+This protocol actually applies to the PLC programming port and the communication of the FX-232AW module
+Communication format
+Command code target device
+DEVICE READ CMD "0" X,Y,M,S,T,C,D
+DEVICE WRITE CMD "1" X,Y,M,S,T,C,D
+FORCE ON CMD " 7" X,Y,M,S,T,C
+FORCE OFF CMD "8" X,Y,M,S,T,C
+Transmission format: RS232C
+Baud rate: 9600bps
+Odd/Even: even
+Verification: Accumulation method and verification
+Character: ASCII
+16-ary code
+ENQ 05H Request
+ACK 06H PLC responds correctly
+NAK 15H PLC Error Response
+STX 02H message starts
+ETX 03H message ends
+Frame format
+STX CMD DATA ...... DATA ETX SUM(upper)SUM(lower)
+Example
+STX, CMD, ADDRESS, BYTES, ETX, SUM
+02H, 30H, 31H, 30H, 46H, 36H, 30H, 34H, 03H, 37H, 34H
+SUM=CMD+......+ETX
+30h+31h+30h+46h+36h+30h+34h+03h=74h;
+Accumulate and take two lower than two
+1 DEVICE READ reads the soft device status value
+The computer sends to the PLC
+Start command first address bit final sum check
+STX CMD GROUP ADDRESS BYTES ETX SUM
+Example: Read 4 bytes of data starting from D123
+02h 30h 31h, 30h, 46h, 36h 30h, 34h 03h 37h, 34h
+AddressAlgorithm :address=address*2+1000h
+Reconvert to ASCII
+31h, 30h, 46h, 36h
+PLC Return
+STX 1ST DATA 2ND DATA ..... LAST DATA ETX SUM
+Note can read up to 64 bytes of data
+Example reads this data from the specified memory cell to 3584
+02h 33h 35h 38h 34h 03h 44h,36h
+2 DEVICE WRITE writes values to PLC soft devices
+Start command, first address, number of digits, data, and final sum check
+STX CMD GROUP ADDRESS BYTES 1ST DATA 2ND DATA...... LAST DATA ETX SUM
+Example: Write 1234 to the two memories starting with D123, ABCD
+02h 31h 31h, 30h, 46h, 36h 30h, 34h33h, 34h, 31h, 32h, 43h, 44h, 41h, 42h 03h 34h, 39h
+PLC Return
+ACK (06H) Accepted correctly
+NAK (15H) Accept Error
+3-bit device forced set/reset
+FORCE ON Set
+Start command address end sum check
+STX CMD ADDRESS ETX SUM
+02h 37h address 03h sum
+FORCE OFF reset
+Start command address end sum check
+STX CMD ADDRESS ETX SUM
+02h 38h address 03h sum
+PLC Return
+ACK(06H) Accepted correctly
+NAK(15H) Accept Error
+Address formula in device coercion: Address=Address/8+100h
+(Address formula in device coercion: Address=Address * 100h + (*) (must be 4 bits, and 0 is added before less than 4 bits)
+ Note: The value represented by the * sign:
+   C:14 M:8 T:6 Y:5 X:4 S:0
+If M2 is set, the address is: 2*256(100H)+8=0520, which is converted to hexadecimal: 0208 and then to ASCII: 30 32 30 38)
+Explain
+1. BYTES in a frame indicates the number of bytes to read or write
+2. There are instructions on the address algorithm
+3. The sum of accumulations is the sum of accumulations to ETX starting from the last byte of STX
+Example of reading and writing Mitsubishi FX series PLC data using VB
+　　Through the previous two articles, we learned about the programming port communication protocol of Mitsubishi FX series PLCs. To make it easier for readers to learn, here is an example written in VB, which includes a general module if you need such a PLCRead and write dataYou can download and view the operations in the area.
+Mitsubishi FX series PLCs use a sum check as their verification. This sum check is used when writing and reading data. The sum check is used to check whether the data packet is wrong. Therefore, we need to know the algorithm for sum verification in order to communicate successfully. Here we provide a VB source code for the sum check:
+'***************************************************
+Private Function Check_FCS(mStr As String) AsString
+　Dim K As Integer, mTest As Integer
+　For K = 1 To Len(mStr)
+　　mTest = mTest + Asc(Mid(mStr, K, 1))
+　Next
+　Check_FCS = Right(Hex(mTest), 2)
+End Function
+'***************************************************
+The mStr parameter in the function is a collection of commands, bits, data, and terminators, and does not include data when reading. When using the Check_FCS function, a check code will be returned.
+When writing data to a PLC, the data must be a four-digit hexadecimal number, with the lower digit first and the higher digit last. Here is a loop code that willarray The integers in are converted into strings for writing data to the PLC:
+For Q = 0 To UBound(mData)
+　myHex = myHex & Format(Hex(mData(Q) Mod &HFF),"00") & Format(Hex(mData(Q) \ &HFF), "00")
+Next
+In the above code, mData is an array for writing data to the PLC, and myHex finally gets the data string required when writing to the PLC. The same data read from the PLC is also in four-digit hexadecimal, with the lower digit first and the higher digit last. So we need to convert it to the corresponding integer. Its main conversion code is as follows:
+ReDim mData(mCounts - 1)
+For Q = 0 To mCounts - 1
+　mData(Q) = "&H" & (Mid(myHex, 4 + Q *4, 2) & Mid(myHex, 2 + Q * 4, 2))
+Next
+mCounts is the number of data areas to be read. myHex is the data returned by the serial port. The integer values returned after the above calculation will be arranged in the mData array.

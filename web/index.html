@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLC Ladder</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wip" id="wip">Work in progress · reverse-engineered · never tested on real hardware · compiled bytes match one
+  captured program; timers, counters and instructions use best-guess encodings</div>
+
+<header>
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>PLC Ladder</h1>
+      <div class="sub" id="ver">ladder designer, monitor and probe for FX-style PLCs</div>
+    </div>
+  </div>
+  <nav class="modes" role="tablist" aria-label="Sections">
+    <button class="mode active" data-mode="ladder" role="tab">Ladder</button>
+    <button class="mode" data-mode="monitor" role="tab">Monitor</button>
+    <button class="mode" data-mode="probe" role="tab">Probe</button>
+  </nav>
+  <div class="head-actions">
+    <button id="liveChip" class="chip off" title="Connection status - click to open Monitor">● Not connected</button>
+  </div>
+</header>
+
+<!-- ================= LADDER ================= -->
+<div id="view-ladder" class="view">
+  <div class="toolbar">
+    <button id="addRung" class="primary">+ Add rung</button>
+    <button id="loadExample" class="ghost">Load example</button>
+    <button id="loadFlasher" class="ghost" title="Flashing-light test program: build the same in GX, then compare">Flasher test</button>
+    <button id="loadClock" class="ghost" title="One rung: M8013 (1 s clock) drives Y0">1 s clock test</button>
+    <button id="clearAll" class="ghost">Clear</button>
+    <span class="grow"></span>
+    <label class="check" title="Light up contacts and coils from the live PLC (connect in Monitor first)">
+      <input type="checkbox" id="liveView"> Live view</label>
+  </div>
+  <main>
+    <section id="sheet" class="sheet" aria-label="Ladder diagram"></section>
+
+    <aside id="inspector" class="inspector" hidden>
+      <div class="insp-head"><span id="inspTitle">Element</span><button id="inspClose" class="x" aria-label="Close">×</button></div>
+      <div id="inspTypeRow" class="seg" role="group" aria-label="Type"></div>
+      <div id="inspFields" class="fields"></div>
+      <div class="insp-actions">
+        <button id="inspParallel" class="ghost">+ Parallel branch (OR)</button>
+        <button id="inspDelete" class="danger">Delete</button>
+      </div>
+      <p class="hint" id="inspHint"></p>
+    </aside>
+  </main>
+
+  <section class="output">
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="il" role="tab">Instruction list</button>
+      <button class="tab" data-tab="hex" role="tab">Program bytes</button>
+      <button class="tab" data-tab="compare" role="tab">Compare with PLC</button>
+      <button class="tab" data-tab="errors" role="tab">Messages <span id="errBadge" class="badge" hidden>0</span></button>
+    </div>
+    <div class="panes">
+      <pre id="pane-il" class="pane" role="tabpanel"></pre>
+      <pre id="pane-hex" class="pane" role="tabpanel" hidden></pre>
+      <div id="pane-compare" class="pane cmp" role="tabpanel" hidden>
+        <div class="row"><button id="cmpGo" class="primary">Read PLC program and compare</button>
+          <button id="cmpCopy" class="ghost">Copy report</button></div>
+        <p class="hint">Build the same program in GX, write it to the PLC, then press this. It reads the PLC's program memory
+          and checks it word by word against what this app compiles, so we learn the real encoding.</p>
+        <div id="cmpOut"></div></div>
+      <div id="pane-errors" class="pane" role="tabpanel" hidden></div>
+    </div>
+    <div class="out-actions">
+      <button id="copyIl" class="ghost">Copy IL</button>
+      <button id="copyHex" class="ghost">Copy bytes</button>
+      <button id="dlProg" class="ghost">Download program.txt</button>
+      <button id="dlBin" class="ghost">Download program.bin</button>
+      <button id="sendProg" class="danger" title="Download this program into the connected PLC (backs up the old one first)">Send to PLC…</button>
+      <button id="checkDec" class="ghost" title="Send these bytes to the Probe's disassembler as a round-trip check">Check in decoder</button>
+      <span id="status" class="status"></span>
+    </div>
+  </section>
+</div>
+
+<!-- ================= MONITOR ================= -->
+<div id="view-monitor" class="view page" hidden>
+  <section class="card">
+    <h2>Connection</h2>
+    <div class="row">
+      <label>Serial port <select id="portSel"></select></label>
+      <button id="portRefresh" class="ghost" title="Rescan ports">↻</button>
+      <label class="check"><input type="checkbox" id="showAll"> show inactive ports</label>
+      <label>Settings <select id="setSel"></select></label>
+      <button id="btnConnect" class="primary">Connect</button>
+      <button id="btnDemo" class="ghost" title="Talk to a simulated PLC - no hardware needed">Try demo PLC</button>
+      <button id="btnDisconnect" class="ghost" hidden>Disconnect</button>
+    </div>
+    <p class="hint" id="connHint">Programming-port cable (SC-09 / USB-serial). Typical clone settings: 9600 7E1. Use the Probe tab if
+      you do not know them.</p>
+    <div class="statline"><span id="mStatus" class="pill">Not connected</span><span id="mRun" class="pill" hidden></span></div>
+  </section>
+
+  <section class="card">
+    <h2>Control <span class="sub">(changes the PLC)</span></h2>
+    <label class="check danger-check"><input type="checkbox" id="allowWrite"> Enable writing (force, set D, RUN/STOP)</label>
+    <div class="row">
+      <button id="btnRun" class="ghost" disabled>RUN (experimental)</button>
+      <button id="btnStop" class="ghost" disabled>STOP (experimental)</button>
+    </div>
+    <p class="hint">Read-only until you tick the box. RUN/STOP forces special relays M8035-M8037 and may do nothing on your clone.
+      Keep a backup of the PLC program first.</p>
+  </section>
+
+  <section class="card wide">
+    <h2>Watch list</h2>
+    <div class="row">
+      <input id="watchIn" type="text" placeholder="X0, Y1, M10, T0, C0, D0, D8001" spellcheck="false" autocomplete="off">
+      <button id="watchAdd" class="primary">Watch</button>
+      <button id="watchIO" class="ghost">Add X0-X7 + Y0-Y7</button>
+      <button id="watchClear" class="ghost">Clear</button>
+    </div>
+    <table class="watch"><thead><tr><th>Device</th><th>Value</th><th>Control</th><th></th></tr></thead>
+      <tbody id="watchBody"></tbody></table>
+    <p class="hint" id="watchEmpty">Nothing watched yet. X and Y numbers are octal, like GX (X10 follows X7).</p>
+  </section>
+
+  <section class="card wide">
+    <h2>Program in the PLC</h2>
+    <div class="row"><button id="btnReadProg" class="ghost">Read program (256 bytes)</button></div>
+    <pre id="progOut" class="console small">Not read yet.</pre>
+  </section>
+
+  <section class="card wide">
+    <h2>Log</h2>
+    <pre id="monLog" class="console small"></pre>
+  </section>
+</div>
+
+<!-- ================= PROBE ================= -->
+<div id="view-probe" class="view page" hidden>
+  <section class="card wide">
+    <h2>Probe <span class="sub">protocol debugger</span></h2>
+    <div class="seg subtabs" role="tablist">
+      <button class="on" data-sub="find">Find settings</button>
+      <button data-sub="decode">Decode bytes</button>
+      <button data-sub="tap">Tap GX</button>
+    </div>
+
+    <div id="sub-find" class="sub">
+      <p class="hint">Tries the usual serial settings with read-only requests, then fingerprints the PLC. Nothing it sends can change the PLC.</p>
+      <div class="row">
+        <label>Serial port <select id="pPort"></select></label>
+        <label>Start with <select id="pSet"></select></label>
+        <label class="check"><input type="checkbox" id="pSearch" checked> Search settings</label>
+        <label class="check"><input type="checkbox" id="pSweep"> Sweep memory (slow)</label>
+        <label class="check"><input type="checkbox" id="pDemo"> Demo PLC</label>
+      </div>
+      <div class="row"><button id="pRun" class="primary">Run probe</button></div>
+    </div>
+
+    <div id="sub-tap" class="sub" hidden>
+      <p class="hint">Sits between GX Developer and the PLC, passes the bytes through and records and decodes both directions.
+        Writes from GX are <b>blocked</b> unless you tick the box below. Windows needs a com0com pair for the GX side
+        (<code>windows/Setup-FxTap.bat</code>); on Linux leave it blank for a virtual port.</p>
+      <div id="tapBanner" class="banner" hidden></div>
+      <div class="row">
+        <label>PLC port <select id="tPlc"></select></label>
+        <label>GX-side port <input id="tGx" type="text" placeholder="blank = auto (Linux)" size="18"></label>
+        <label>PLC-side settings <select id="tSet"></select></label>
+        <label>GX-side settings <select id="tGxSet"></select></label>
+        <label class="check"><input type="checkbox" id="tDemo"> Demo</label>
+        <label class="check danger-check"><input type="checkbox" id="tWrites"> Let writes through</label>
+      </div>
+      <div class="row"><button id="tRun" class="primary">Start tap</button></div>
+    </div>
+
+    <div id="jobBox">
+      <div class="row"><button id="jobStop" class="ghost" disabled>Stop</button><span id="jobState" class="sub"></span></div>
+      <pre id="jobLog" class="console">Nothing running.</pre>
+    </div>
+
+    <div id="sub-decode" class="sub" hidden>
+      <p class="hint">Paste captured bytes (hex) or the contents of a <code>log.jsonl</code> from a probe or tap, then decode.</p>
+      <textarea id="decIn" rows="5" spellcheck="false" placeholder="02 30 31 30 46 36 30 34 03 37 34"></textarea>
+      <div class="row">
+        <button id="decGo" class="primary">Decode traffic</button>
+        <button id="disGo" class="ghost">Disassemble program</button>
+        <label class="filebtn ghost">Load file… <input type="file" id="decFile" hidden></label>
+      </div>
+      <pre id="decOut" class="console">Output appears here.</pre>
+    </div>
+  </section>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

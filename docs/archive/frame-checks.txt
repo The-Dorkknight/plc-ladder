@@ -1,0 +1,99 @@
+label | computed | printed | result   (sum = low byte of bytes after STX through ETX)
+FX1S 2 read 01E0 x1              6A 6A OK
+FX1S 3 status 0A                 74 74 OK
+FX1S 4 read 0E02                 6C 6C OK
+FX1S 5 model C256                E3 E3 OK
+FX1S 6 read 8000 2E              72 72 OK
+FX1S 8 read 802E 2E              89 89 OK
+FX1S 10 read 0E06                70 70 OK
+FX1S 11 reply 1000               C4 C4 OK
+FX1S 12 read 805C 3E             8B 8B OK
+FX1S 18 read 805C 16             7A 7A OK
+FX1N 3 read 0E02                 6C 6C OK
+FX1N 4 reply 6266                D7 D7 OK
+FX1N 7 E00 01C0 01               DD DD OK
+FX1N 15 as printed E00 8000 2E   E7 E8 MISMATCH
+FX1N 15 as E01 8000 2E           E8 E8 OK
+FX1N 17 E01 802E 2E              FF FF OK
+FX1N 21 E00 0E06 02              E5 E5 OK
+FX1N 23 E01 805C 2E              00 00 OK
+FX1N 27 E77 60E                  61 61 OK
+FX1N 33 E87 60E                  62 62 OK
+FX1N 40 E01 805C 06              EF EF OK
+FX1N 41 reply                    7C 7C OK
+write-end B                      45 45 OK
+
+Note: FX1N step 15 is printed 'RTC' (garbled) with sum E8; E00 gives E7 but E01 gives E8, so the command is E01.
+
+CSDN overview page (user capture):
+read D123 4 bytes   STX 0 10F6 04 ETX  computed 74  printed 74  OK   (10F6 = 123*2+0x1000)
+write D123 1234,ABCD STX 1 10F6 04 3412CDAB ETX  computed 49 printed 49 OK
+reply "3584"        STX 3584 ETX        computed D7  printed D6  MISMATCH (page error, off by one; same as the blog noted earlier)
+force M2: 2*256+8 = 0x208 -> "0208" (page's 'x256+k' formula; k: C 14, M 8, T 6, Y 5, X 4, S 0). The page also gives Address/8+100h; the two disagree.
+
+gkong 105040 captures (FX0N and FX1N, GX Developer serial monitor): 60 OK, 0 MISMATCH
+label | frame (between STX and ETX) | printed sum | computed | result
+CMD ON YO                          70005              FF FF OK
+CMD OFF YO                         80005              00 00 OK
+CMD ON Y1                          70105              00 00 OK
+CMD OFF Y1                         80105              01 01 OK
+CMD ON XO                          70004              FE FE OK
+CMD OFF XO                         80004              FF FF OK
+CMD ON X1                          70104              FF FF OK
+CMD OFF X1                         80104              00 00 OK
+CMD ON T0                          70006              00 00 OK
+CMD OFF T0                         80006              01 01 OK
+CMD ON T1                          70106              01 01 OK
+CMD OFF T1                         80106              02 02 OK
+CMD ON C0                          7000E              0F 0F OK
+CMD OFF C0                         8000E              10 10 OK
+CMD ON C1                          7010E              10 10 OK
+CMD OFF C1                         8010E              11 11 OK
+CMD ON M0                          70008              02 02 OK
+CMD OFF M0                         80008              03 03 OK
+CMD ON M1                          70108              03 03 OK
+CMD OFF M1                         80108              04 04 OK
+CMD ON S0                          70000              FA FA OK
+CMD OFF S0                         80000              FB FB OK
+CMD ON S1                          70100              FB FB OK
+CMD OFF S1                         80100              FC FC OK
+CMD WRITE D0 15AB 16Bit            1100002AB15        40 40 OK
+CMD WRITE D1 15AB15AB 32Bit        1100004AB15AB15    2B 2B OK
+CMD WRITE T0 15AB 16Bit            1080002AB15        47 47 OK
+CMD WRITE T1 15AB15AB 32Bit        1080004AB15AB15    32 32 OK
+CMD WRITE C0 15AB 16Bit            10A0002AB15        50 50 OK
+CMD WRITE C1 15AB15AB 32Bit        10A0004AB15AB15    3B 3B OK
+CMD ON YO                          E7000C             52 52 OK
+CMD OFF YO                         E8000C             53 53 OK
+CMD ON Y1                          E7010C             53 53 OK
+CMD OFF Y1                         E8010C             54 54 OK
+CMD ON XO                          E70012             42 42 OK
+CMD OFF XO                         E80012             43 43 OK
+CMD ON X1                          E70112             43 43 OK
+CMD OFF X1                         E80112             44 44 OK
+CMD ON T0                          E70010             40 40 OK
+CMD OFF T0                         E80010             41 41 OK
+CMD ON T1                          E70110             41 41 OK
+CMD OFF T1                         E80110             42 42 OK
+CMD ON C0                          E7000F             55 55 OK
+CMD OFF C0                         E8000F             56 56 OK
+CMD ON C1                          E7010F             56 56 OK
+CMD OFF C1                         E8010F             57 57 OK
+CMD ON M0                          E70000             3F 3F OK
+CMD OFF M0                         E80000             40 40 OK
+CMD ON M1                          E70100             40 40 OK
+CMD OFF M1                         E80100             41 41 OK
+CMD ON S0                          E70014             44 44 OK
+CMD OFF S0                         E80014             45 45 OK
+CMD ON S1                          E70114             45 45 OK
+CMD OFF S1                         E80114             46 46 OK
+CMD WRITE D0 15AB 16Bit            E10400002AB15      B8 B8 OK
+CMD WRITE D1 15AB15AB 32Bit        E10400204AB15AB15  A5 A5 OK
+CMD WRITE T0 15AB 16Bit            E10100002AB15      B5 B5 OK
+CMD WRITE T1 15AB15AB 32Bit        E10100204AB15AB15  A2 A2 OK
+CMD WRITE C0 15AB 16Bit            E100A0002AB15      C5 C5 OK
+CMD WRITE C1 15AB15AB 32Bit        E100A0204AB15AB15  B2 B2 OK
+
+FORCE address rule (bit address = group base*8 + number, low byte first) vs the 12 FX0N captured force addresses: 12 of 12 match.
+
+jbnie dedicated protocol: BR request 42 OK, WW 0C OK, BR example reply MISMATCH (computed A4, printed 05).
