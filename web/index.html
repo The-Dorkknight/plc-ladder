@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div class="wip" id="wip">Work in progress · reverse-engineered · never tested on real hardware · compiled bytes match one
+<div class="wip" id="wip">Work in progress · reverse-engineered · reads, forces, RUN/STOP and download checked on an FX3U clone · compiled bytes match one
   captured program; timers, counters and instructions use best-guess encodings</div>
 
 <header>
@@ -20,8 +20,11 @@
   </div>
   <nav class="modes" role="tablist" aria-label="Sections">
     <button class="mode active" data-mode="ladder" role="tab">Ladder</button>
+    <button class="mode" data-mode="schematic" role="tab" title="The same program drawn as an electrical circuit">Schematic</button>
+    <button class="mode" data-mode="logic" role="tab" title="The same program drawn as logic gates">Logic</button>
     <button class="mode" data-mode="monitor" role="tab">Monitor</button>
     <button class="mode" data-mode="probe" role="tab">Probe</button>
+    <button class="mode" data-mode="fxtools" role="tab" title="Rosetta: find the encodings GX uses, and where things live in the PLC">FX Tools</button>
   </nav>
   <div class="head-actions">
     <button id="liveChip" class="chip off" title="Connection status - click to open Monitor">● Not connected</button>
@@ -48,7 +51,12 @@
       <div id="inspTypeRow" class="seg" role="group" aria-label="Type"></div>
       <div id="inspFields" class="fields"></div>
       <div class="insp-actions">
-        <button id="inspParallel" class="ghost">+ Parallel branch (OR)</button>
+        <div id="inspNodeBtns" class="insp-actions">
+          <button id="inspAnd" class="ghost" title="Add a new contact in series with the selection">+ In series (AND)</button>
+          <button id="inspOr" class="ghost" title="Add a new contact in parallel with the selection">+ In parallel (OR)</button>
+          <button id="inspNot" class="ghost">Wrap in NOT</button>
+          <button id="inspUp" class="ghost" title="Select the group that contains this item">Select enclosing group</button>
+        </div>
         <button id="inspDelete" class="danger">Delete</button>
       </div>
       <p class="hint" id="inspHint"></p>
@@ -98,7 +106,7 @@
       <button id="btnDemo" class="ghost" title="Talk to a simulated PLC - no hardware needed">Try demo PLC</button>
       <button id="btnDisconnect" class="ghost" hidden>Disconnect</button>
     </div>
-    <p class="hint" id="connHint">Programming-port cable (SC-09 / USB-serial). Typical clone settings: 9600 7E1. Use the Probe tab if
+    <p class="hint" id="connHint">Programming-port cable (SC-09 / USB-serial). The FX3U clone uses 38400 7E1 (genuine PLCs 9600 7E1). Use the Probe tab if
       you do not know them.</p>
     <div class="statline"><span id="mStatus" class="pill">Not connected</span><span id="mRun" class="pill" hidden></span></div>
   </section>
@@ -107,11 +115,12 @@
     <h2>Control <span class="sub">(changes the PLC)</span></h2>
     <label class="check danger-check"><input type="checkbox" id="allowWrite"> Enable writing (force, set D, RUN/STOP)</label>
     <div class="row">
-      <button id="btnRun" class="ghost" disabled>RUN (experimental)</button>
-      <button id="btnStop" class="ghost" disabled>STOP (experimental)</button>
+      <button id="btnRun" class="ghost" disabled>RUN</button>
+      <button id="btnStop" class="ghost" disabled>STOP</button>
     </div>
-    <p class="hint">Read-only until you tick the box. RUN/STOP forces special relays M8035-M8037 and may do nothing on your clone.
-      Keep a backup of the PLC program first.</p>
+    <p class="hint">Read-only until you tick the box. RUN forces M8035 + M8036, STOP forces M8037 (confirmed on the FX3U clone).
+      A remote RUN does not survive a power cycle: the RUN/STOP switch decides at power-up. Keep a backup of the PLC
+      program first.</p>
   </section>
 
   <section class="card wide">
@@ -195,6 +204,54 @@
   </section>
 </div>
 
+<!-- ================= FX TOOLS ================= -->
+<div id="view-fxtools" class="view page" hidden>
+  <section class="card wide">
+    <h2>FX Tools <span class="sub">Rosetta, map scan, AD/DA</span></h2>
+    <div class="fx-steps">
+      <div class="fx-step"><b>1 · GX, once</b><span>Type the Rosetta program into GX Works2 (FX3U/FX3UC), Convert, Write to PLC, switch to RUN, close GX.</span></div>
+      <div class="fx-step"><b>2 · Read it back</b><span>Reads the words GX stored and decodes them row by row. Read-only.</span></div>
+      <div class="fx-step"><b>3 · Map scan</b><span>Watches the running program to find where T, C and S live in memory. Read-only.</span></div>
+      <div class="fx-step"><b>4 · AD / DA</b><span>Turn the AD inputs and see which registers follow; sweep a DA output and measure it.</span></div>
+    </div>
+    <div class="row">
+      <label>Serial port <select id="fPort"></select></label>
+      <label class="check"><input type="checkbox" id="fDemo"> Demo PLC</label>
+      <span class="hint">38400 7E1. Monitor disconnects while a tool runs (the port opens once).</span>
+    </div>
+    <div class="row fx-buttons">
+      <button id="fProg" class="ghost">Show the Rosetta program</button>
+      <button id="fRead" class="primary">Read back + decode</button>
+      <button id="fMap" class="primary">Map scan <small>40 s</small></button>
+      <button id="fAdda" class="primary">AD/DA live view <small>2 min</small></button>
+      <button id="fSweep" class="danger">DA sweep D132…</button>
+      <label class="filebtn ghost" title="A tap log.jsonl, a saved rosetta .json, or program bytes as hex">Decode a file… <input type="file" id="fFile" hidden></label>
+    </div>
+    <div class="row"><button id="fStop" class="ghost" disabled>Stop</button><span id="fState" class="sub"></span><span id="fBeat" class="beat" aria-hidden="true"></span></div>
+    <pre id="fLog" class="console fx-console">Nothing running. Results are saved in the rosetta/results folder.</pre>
+  </section>
+  <section class="card wide" id="fProgCard" hidden>
+    <h2>Rosetta program <span class="sub">type it into GX exactly in this order</span></h2>
+    <div class="row"><button id="fCopy" class="ghost">Copy</button><a id="fSave" class="ghost btnlink" download="ROSETTA-PROGRAM.txt">Download .txt</a></div>
+    <pre id="fProgText" class="console fx-console"></pre>
+  </section>
+</div>
+
+<script src="circuit.js"></script>
 <script src="app.js"></script>
+<dialog id="cdDialog" aria-labelledby="cdTitle">
+  <h2 id="cdTitle">Waiting before the next download</h2>
+  <p>The PLC answered “OK” to the last download but <b>ignored it on every try</b>, so PLC Ladder is holding off for
+    <span id="cdTotal">45</span> s before trying again. (Normally one quick automatic retry is enough: this clone ignores
+    every second download.) If it keeps happening, power-cycle the PLC.</p>
+  <div class="cd-bar"><div id="cdFill"></div></div>
+  <p class="cd-count"><span id="cdLeft">–</span> s left</p>
+  <p class="hint">Nothing was committed: the program is read back after every chunk and only committed when it
+    matches, so the old program is still in the PLC.</p>
+  <div class="cd-actions">
+    <button id="cdCancel" class="ghost">Cancel</button>
+    <button id="cdAuto" class="primary">Wait, then send automatically</button>
+  </div>
+</dialog>
 </body>
 </html>

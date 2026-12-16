@@ -1,0 +1,13 @@
+cff-version: 1.2.0
+message: "If you use these findings, please cite them."
+title: "PLC Ladder and FX3U clone PLC programming-port research"
+type: software
+authors:
+  - family-names: Armstrong
+    given-names: Matthew
+    alias: The-Dorkknight
+date-released: 2026-12-16
+version: 0.5.0-wip
+license: PolyForm-Noncommercial-1.0.0
+repository-code: "https://github.com/The-Dorkknight/plc-ladder"
+keywords: [Mitsubishi FX, FX3U, PLC, reverse engineering, programming port, GX Works2]

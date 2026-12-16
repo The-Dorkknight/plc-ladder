@@ -1,0 +1,35 @@
+PLC Ladder - test program to type into GX Works2 / GX Developer
+================================================================
+PLC: the eBay "FX3U" clone (GX Works2 says FX3U/FX3UC; the Probe says FX2N V2.41 because an FX3U reports FX2N in D8001)
+Connection that worked (2026-12-02): Serial USB, COM5, 38.4 kbps, timeout 5 s
+
+NEW PROJECT
+  Series FXCPU, type FX3U/FX3UC, Simple project, language Ladder
+
+PROGRAM A - FLASHER (Y0 on 0.5 s / off 0.5 s)
+  In the empty ladder just start typing each line and press Enter after it:
+
+LDI T1
+OUT T0 K5
+LD T0
+OUT T1 K5
+LD T0
+OUT Y0
+END
+
+  (END is usually already there - skip it if GX complains.)
+  Then: Convert (F4)  ->  Online > Write to PLC (Program + Parameter)  ->  PLC to RUN.  Y0 flashes once a second.
+
+PROGRAM B - CLOCK (if A won't flash, try this; M8013 is the PLC's own 1 s clock)
+
+LD M8013
+OUT Y0
+END
+
+AFTERWARDS (in PLC Ladder)
+  Close GX first (it holds the COM port).
+  Monitor > Connect (38400 7E1)  ->  Ladder > "Flasher test"  ->  Compare with PLC tab > "Read PLC program and compare"
+  -> Copy report, and send it with the Monitor log. If you tapped the write (Probe > Tap GX), send the tap folder too.
+
+There is no GX project file to just open: GX project formats are closed and unknown to us, and a guessed file would
+probably refuse to open. Typing the lines above is the reliable route.

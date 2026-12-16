@@ -1,0 +1,764 @@
+[
+ {
+  "row": 0,
+  "anchor": "LDI M0",
+  "section": "contacts",
+  "lines": [
+   "AND T5",
+   "OUT M100"
+  ],
+  "teaches": "T contact group (100 ms timer)",
+  "draw": false
+ },
+ {
+  "row": 1,
+  "anchor": "LDI M1",
+  "section": "contacts",
+  "lines": [
+   "AND T200",
+   "OUT M101"
+  ],
+  "teaches": "T contact, 10 ms timer range",
+  "draw": false
+ },
+ {
+  "row": 2,
+  "anchor": "LDI M2",
+  "section": "contacts",
+  "lines": [
+   "AND T250",
+   "OUT M102"
+  ],
+  "teaches": "T contact, retentive timer range",
+  "draw": false
+ },
+ {
+  "row": 3,
+  "anchor": "LDI M3",
+  "section": "contacts",
+  "lines": [
+   "AND C6",
+   "OUT M103"
+  ],
+  "teaches": "C contact group (16-bit counter)",
+  "draw": false
+ },
+ {
+  "row": 4,
+  "anchor": "LDI M4",
+  "section": "contacts",
+  "lines": [
+   "AND C200",
+   "OUT M104"
+  ],
+  "teaches": "C contact, 32-bit counter range",
+  "draw": false
+ },
+ {
+  "row": 5,
+  "anchor": "LDI M5",
+  "section": "contacts",
+  "lines": [
+   "AND S7",
+   "OUT M105"
+  ],
+  "teaches": "S (state relay) group",
+  "draw": false
+ },
+ {
+  "row": 6,
+  "anchor": "LDI M6",
+  "section": "contacts",
+  "lines": [
+   "AND M8013",
+   "OUT M106"
+  ],
+  "teaches": "special relay M8013 (1 s clock)",
+  "draw": false
+ },
+ {
+  "row": 7,
+  "anchor": "LDI M7",
+  "section": "contacts",
+  "lines": [
+   "AND M8000",
+   "OUT M107"
+  ],
+  "teaches": "special relay M8000 (always on in RUN)",
+  "draw": false
+ },
+ {
+  "row": 8,
+  "anchor": "LDI M8",
+  "section": "contacts",
+  "lines": [
+   "AND M300",
+   "OUT M108"
+  ],
+  "teaches": "M above 255 (second M block)",
+  "draw": false
+ },
+ {
+  "row": 9,
+  "anchor": "LDI M9",
+  "section": "contacts",
+  "lines": [
+   "AND M1536",
+   "OUT M109"
+  ],
+  "teaches": "M1536 (higher M block)",
+  "draw": false
+ },
+ {
+  "row": 10,
+  "anchor": "LDI M10",
+  "section": "contacts",
+  "lines": [
+   "AND X17",
+   "OUT M110"
+  ],
+  "teaches": "X numbering is octal: X17 is the 16th input",
+  "draw": false
+ },
+ {
+  "row": 11,
+  "anchor": "LDI M11",
+  "section": "contacts",
+  "lines": [
+   "AND Y21",
+   "OUT M111"
+  ],
+  "teaches": "Y numbering is octal: Y21 is the 18th output",
+  "draw": false
+ },
+ {
+  "row": 12,
+  "anchor": "LDI M12",
+  "section": "flavours",
+  "lines": [
+   "ANI X1",
+   "OUT M112"
+  ],
+  "teaches": "ANI operation code",
+  "draw": false
+ },
+ {
+  "row": 13,
+  "anchor": "LDI M13",
+  "section": "flavours",
+  "lines": [
+   "OR X2",
+   "OUT M113"
+  ],
+  "teaches": "OR operation code",
+  "draw": false
+ },
+ {
+  "row": 14,
+  "anchor": "LDI M14",
+  "section": "flavours",
+  "lines": [
+   "ORI X3",
+   "OUT M114"
+  ],
+  "teaches": "ORI operation code",
+  "draw": false
+ },
+ {
+  "row": 15,
+  "anchor": "LDI M15",
+  "section": "flavours",
+  "lines": [
+   "ANDP X4",
+   "OUT M115"
+  ],
+  "teaches": "rising-edge contact ANDP",
+  "draw": false
+ },
+ {
+  "row": 16,
+  "anchor": "LDI M16",
+  "section": "flavours",
+  "lines": [
+   "ANDF X5",
+   "OUT M116"
+  ],
+  "teaches": "falling-edge contact ANDF",
+  "draw": false
+ },
+ {
+  "row": 17,
+  "anchor": "LDI M17",
+  "section": "flavours",
+  "lines": [
+   "ORP X6",
+   "OUT M117"
+  ],
+  "teaches": "rising-edge OR contact ORP",
+  "draw": false
+ },
+ {
+  "row": 18,
+  "anchor": "LDI M18",
+  "section": "flavours",
+  "lines": [
+   "INV",
+   "OUT M118"
+  ],
+  "teaches": "INV (invert)",
+  "draw": false
+ },
+ {
+  "row": 19,
+  "anchor": "LDI M19",
+  "section": "flavours",
+  "lines": [
+   "AND= D100 K1234",
+   "OUT M119"
+  ],
+  "teaches": "compare contact AND= with a D and a K operand",
+  "draw": false
+ },
+ {
+  "row": 20,
+  "anchor": "LDI M20",
+  "section": "flavours",
+  "lines": [
+   "ANDD= D104 K123456",
+   "OUT M120"
+  ],
+  "teaches": "32-bit compare contact ANDD=",
+  "draw": false
+ },
+ {
+  "row": 21,
+  "anchor": "LDI M21",
+  "section": "timers",
+  "lines": [
+   "OUT T10 K123"
+  ],
+  "teaches": "100 ms timer coil and a K preset",
+  "draw": false
+ },
+ {
+  "row": 22,
+  "anchor": "LDI M22",
+  "section": "timers",
+  "lines": [
+   "OUT T201 K45"
+  ],
+  "teaches": "10 ms timer coil",
+  "draw": false
+ },
+ {
+  "row": 23,
+  "anchor": "LDI M23",
+  "section": "timers",
+  "lines": [
+   "OUT T250 K67"
+  ],
+  "teaches": "retentive timer coil",
+  "draw": false
+ },
+ {
+  "row": 24,
+  "anchor": "LDI M24",
+  "section": "timers",
+  "lines": [
+   "OUT T11 D10"
+  ],
+  "teaches": "timer preset taken from a D register",
+  "draw": false
+ },
+ {
+  "row": 25,
+  "anchor": "LDI M25",
+  "section": "timers",
+  "lines": [
+   "OUT C10 K89"
+  ],
+  "teaches": "16-bit counter coil and preset",
+  "draw": false
+ },
+ {
+  "row": 26,
+  "anchor": "LDI M26",
+  "section": "timers",
+  "lines": [
+   "OUT C200 K100000"
+  ],
+  "teaches": "32-bit counter, preset above 32767",
+  "draw": false
+ },
+ {
+  "row": 27,
+  "anchor": "LDI M27",
+  "section": "setreset",
+  "lines": [
+   "SET S20"
+  ],
+  "teaches": "SET on an S relay",
+  "draw": false
+ },
+ {
+  "row": 28,
+  "anchor": "LDI M28",
+  "section": "setreset",
+  "lines": [
+   "RST S20"
+  ],
+  "teaches": "RST on an S relay",
+  "draw": false
+ },
+ {
+  "row": 29,
+  "anchor": "LDI M29",
+  "section": "setreset",
+  "lines": [
+   "SET M301"
+  ],
+  "teaches": "SET on M above 255",
+  "draw": false
+ },
+ {
+  "row": 30,
+  "anchor": "LDI M30",
+  "section": "setreset",
+  "lines": [
+   "RST T250"
+  ],
+  "teaches": "RST of a timer",
+  "draw": false
+ },
+ {
+  "row": 31,
+  "anchor": "LDI M31",
+  "section": "setreset",
+  "lines": [
+   "RST C10"
+  ],
+  "teaches": "RST of a 16-bit counter",
+  "draw": false
+ },
+ {
+  "row": 32,
+  "anchor": "LDI M32",
+  "section": "setreset",
+  "lines": [
+   "RST C200"
+  ],
+  "teaches": "RST of a 32-bit counter",
+  "draw": false
+ },
+ {
+  "row": 33,
+  "anchor": "LDI M33",
+  "section": "setreset",
+  "lines": [
+   "RST D101"
+  ],
+  "teaches": "RST of a word device",
+  "draw": false
+ },
+ {
+  "row": 34,
+  "anchor": "LDI M34",
+  "section": "setreset",
+  "lines": [
+   "PLS M180"
+  ],
+  "teaches": "PLS (one-scan pulse on rising edge)",
+  "draw": false
+ },
+ {
+  "row": 35,
+  "anchor": "LDI M35",
+  "section": "setreset",
+  "lines": [
+   "PLF M181"
+  ],
+  "teaches": "PLF (one-scan pulse on falling edge)",
+  "draw": false
+ },
+ {
+  "row": 36,
+  "anchor": "LDI M36",
+  "section": "applied",
+  "lines": [
+   "MOV K1234 D100"
+  ],
+  "teaches": "MOV (FNC 12) with K and D operands",
+  "draw": false
+ },
+ {
+  "row": 37,
+  "anchor": "LDI M37",
+  "section": "applied",
+  "lines": [
+   "MOV D101 D102"
+  ],
+  "teaches": "MOV D to D",
+  "draw": false
+ },
+ {
+  "row": 38,
+  "anchor": "LDI M38",
+  "section": "applied",
+  "lines": [
+   "MOVP K5 D103"
+  ],
+  "teaches": "pulse variant MOVP",
+  "draw": false
+ },
+ {
+  "row": 39,
+  "anchor": "LDI M39",
+  "section": "applied",
+  "lines": [
+   "DMOV K123456 D104"
+  ],
+  "teaches": "32-bit DMOV and a 32-bit K",
+  "draw": false
+ },
+ {
+  "row": 40,
+  "anchor": "LDI M40",
+  "section": "applied",
+  "lines": [
+   "MOV H1F2E D106"
+  ],
+  "teaches": "hex constant H",
+  "draw": false
+ },
+ {
+  "row": 41,
+  "anchor": "LDI M41",
+  "section": "applied",
+  "lines": [
+   "ADD D106 K7 D107"
+  ],
+  "teaches": "ADD (FNC 20), three operands",
+  "draw": false
+ },
+ {
+  "row": 42,
+  "anchor": "LDI M42",
+  "section": "applied",
+  "lines": [
+   "SUB D107 K3 D108"
+  ],
+  "teaches": "SUB (FNC 21)",
+  "draw": false
+ },
+ {
+  "row": 43,
+  "anchor": "LDI M43",
+  "section": "applied",
+  "lines": [
+   "MUL D106 K3 D110"
+  ],
+  "teaches": "MUL (FNC 22), 32-bit result D110-D111",
+  "draw": false
+ },
+ {
+  "row": 44,
+  "anchor": "LDI M44",
+  "section": "applied",
+  "lines": [
+   "DIV D106 K7 D112"
+  ],
+  "teaches": "DIV (FNC 23), quotient D112, remainder D113",
+  "draw": false
+ },
+ {
+  "row": 45,
+  "anchor": "LDI M45",
+  "section": "applied",
+  "lines": [
+   "INC D114"
+  ],
+  "teaches": "INC (FNC 24)",
+  "draw": false
+ },
+ {
+  "row": 46,
+  "anchor": "LDI M46",
+  "section": "applied",
+  "lines": [
+   "DEC D115"
+  ],
+  "teaches": "DEC (FNC 25)",
+  "draw": false
+ },
+ {
+  "row": 47,
+  "anchor": "LDI M47",
+  "section": "applied",
+  "lines": [
+   "CMP K50 D100 M140"
+  ],
+  "teaches": "CMP (FNC 10) with a bit-device result M140-M142",
+  "draw": false
+ },
+ {
+  "row": 48,
+  "anchor": "LDI M48",
+  "section": "applied",
+  "lines": [
+   "BMOV D100 D116 K4"
+  ],
+  "teaches": "BMOV (FNC 15) block move",
+  "draw": false
+ },
+ {
+  "row": 49,
+  "anchor": "LDI M49",
+  "section": "applied",
+  "lines": [
+   "FMOV K0 D120 K5"
+  ],
+  "teaches": "FMOV (FNC 16) fill",
+  "draw": false
+ },
+ {
+  "row": 50,
+  "anchor": "LDI M50",
+  "section": "applied",
+  "lines": [
+   "MOV K4X0 D125"
+  ],
+  "teaches": "digit-grouped bit source K4X0",
+  "draw": false
+ },
+ {
+  "row": 51,
+  "anchor": "LDI M51",
+  "section": "applied",
+  "lines": [
+   "MOV D100 K2M150"
+  ],
+  "teaches": "digit-grouped bit destination K2M150",
+  "draw": false
+ },
+ {
+  "row": 52,
+  "anchor": "LDI M52",
+  "section": "applied",
+  "lines": [
+   "MOV T10 D126"
+  ],
+  "teaches": "timer current value as a word operand",
+  "draw": false
+ },
+ {
+  "row": 53,
+  "anchor": "LDI M53",
+  "section": "applied",
+  "lines": [
+   "MOV C10 D127"
+  ],
+  "teaches": "counter current value as a word operand",
+  "draw": false
+ },
+ {
+  "row": 54,
+  "anchor": "LDI M54",
+  "section": "applied",
+  "lines": [
+   "MOV D0Z0 D128"
+  ],
+  "teaches": "index register Z0 on an operand",
+  "draw": false
+ },
+ {
+  "row": 55,
+  "anchor": "LDI M55",
+  "section": "adda",
+  "lines": [
+   "MOV D8030 D130"
+  ],
+  "teaches": "AD channel 0 copied to D130 every scan",
+  "draw": false
+ },
+ {
+  "row": 56,
+  "anchor": "LDI M56",
+  "section": "adda",
+  "lines": [
+   "MOV D8031 D131"
+  ],
+  "teaches": "AD channel 1 copied to D131",
+  "draw": false
+ },
+ {
+  "row": 57,
+  "anchor": "LDI M57",
+  "section": "adda",
+  "lines": [
+   "MOV D132 D8033"
+  ],
+  "teaches": "D132 drives DA channel 0 (0-1000 on similar boards)",
+  "draw": false
+ },
+ {
+  "row": 58,
+  "anchor": "LDI M58",
+  "section": "adda",
+  "lines": [
+   "MOV D133 D8034"
+  ],
+  "teaches": "D133 drives DA channel 1",
+  "draw": false
+ },
+ {
+  "row": 59,
+  "anchor": "LDI M59",
+  "section": "mc",
+  "lines": [
+   "MC N0 M160"
+  ],
+  "teaches": "MC (master control) with nesting N0",
+  "draw": false
+ },
+ {
+  "row": 60,
+  "anchor": "LDI M60",
+  "section": "mc",
+  "lines": [
+   "OUT M161",
+   "MCR N0"
+  ],
+  "teaches": "MCR (end of master control)",
+  "draw": false
+ },
+ {
+  "row": 61,
+  "anchor": "LDI M61",
+  "section": "live",
+  "lines": [
+   "OUT T12 K30000"
+  ],
+  "teaches": "T12 counts up 10 per second for 50 minutes",
+  "draw": false
+ },
+ {
+  "row": 62,
+  "anchor": "LDI M62",
+  "section": "live",
+  "lines": [
+   "AND M8013",
+   "OUT C11 K30000"
+  ],
+  "teaches": "C11 counts up 1 per second",
+  "draw": false
+ },
+ {
+  "row": 63,
+  "anchor": "LDI M63",
+  "section": "live",
+  "lines": [
+   "ANI T14",
+   "OUT T13 K5"
+  ],
+  "teaches": "T13 / T14 flasher: T13 contact toggles at 1 Hz",
+  "draw": false
+ },
+ {
+  "row": 64,
+  "anchor": "LDI M64",
+  "section": "live",
+  "lines": [
+   "AND T13",
+   "OUT T14 K5"
+  ],
+  "teaches": "flasher, second half",
+  "draw": false
+ },
+ {
+  "row": 65,
+  "anchor": "LDI M65",
+  "section": "live",
+  "lines": [
+   "AND M8013",
+   "SET S31"
+  ],
+  "teaches": "S31 follows the 1 s clock (on)",
+  "draw": false
+ },
+ {
+  "row": 66,
+  "anchor": "LDI M66",
+  "section": "live",
+  "lines": [
+   "ANI M8013",
+   "RST S31"
+  ],
+  "teaches": "S31 follows the 1 s clock (off)",
+  "draw": false
+ },
+ {
+  "row": 67,
+  "anchor": "LDI M67",
+  "section": "live",
+  "lines": [
+   "AND M8013",
+   "OUT C12 K2"
+  ],
+  "teaches": "C12 counts clock pulses to 2",
+  "draw": false
+ },
+ {
+  "row": 68,
+  "anchor": "LDI M68",
+  "section": "live",
+  "lines": [
+   "AND C12",
+   "ANI M8013",
+   "RST C12"
+  ],
+  "teaches": "C12 resets half a second after it fills: contact on 0.5 s in 2 s",
+  "draw": false
+ },
+ {
+  "row": 69,
+  "anchor": "LDI M69",
+  "section": "drawn",
+  "lines": [
+   "MPS",
+   "AND X10",
+   "OUT M170",
+   "MPP",
+   "AND X11",
+   "OUT M171"
+  ],
+  "teaches": "MPS / MPP (two coils off one contact)",
+  "draw": true
+ },
+ {
+  "row": 70,
+  "anchor": "LDI M70",
+  "section": "drawn",
+  "lines": [
+   "AND X12",
+   "LD X13",
+   "AND X14",
+   "ORB",
+   "OUT M172"
+  ],
+  "teaches": "ORB (two series branches in parallel)",
+  "draw": true
+ },
+ {
+  "row": 71,
+  "anchor": "LDI M71",
+  "section": "drawn",
+  "lines": [
+   "LD X15",
+   "OR X16",
+   "ANB",
+   "OUT M173"
+  ],
+  "teaches": "ANB (a parallel block in series)",
+  "draw": true
+ }
+]

@@ -26,9 +26,9 @@ GX Developer --COM5)(COM6--> PLC Ladder (Tap) --real USB-serial / SC-09--> PLC
 1. Plug in the USB-serial adapter / SC-09 cable to the PLC.
 2. PLC Ladder -> **Probe -> Find settings** once (finds the PLC's speed, e.g. 38400 7E1).
 3. **Probe -> Tap GX**: the blue/green banner tells you which COM port to pick in GX; the tap's GX-side box is already filled in.
-   Choose your real PLC port, PLC-side settings (from step 2), GX-side settings 9600 7E1. Tick **Let writes through** only
+   Choose your real PLC port, PLC-side settings (from step 2), GX-side settings **same as PLC side** (38400 7E1 on the FX3U clone). Tick **Let writes through** only
    when you want GX to write to the PLC for real (read the PLC program first as a backup). **Start tap**.
-4. In GX Developer: Online -> Transfer setup -> serial -> **COM5**, 9600 bps. Use GX as normal. Every frame appears decoded in the
+4. In GX Developer: Online -> Transfer setup -> serial -> **COM5**, **38.4 kbps** (worked on 2026-12-02). Use GX as normal. Every frame appears decoded in the
    tap log and is saved under `%USERPROFILE%\PLCProbe\tap_...`.
 5. Stop the tap before using Monitor (one program can hold a COM port at a time).
 

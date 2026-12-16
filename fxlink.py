@@ -4,7 +4,8 @@ Pure logic, no argparse and no GUI, so it can be imported by PLC Panel, PLC Prob
 Reverse-engineered from public write-ups and an STM32 clone firmware; UNVERIFIED on real hardware.
 Part of Matthew Armstrong's clone-PLC tools. PolyForm Noncommercial 1.0.0.
 
-WORK IN PROGRESS - the protocol details are best-effort and the code has never driven a real PLC.
+WORK IN PROGRESS - the protocol details are best-effort. Probe, reads, forces and the download sequence were checked
+on a real FX3U clone on 2026-12-16 (see docs/PROTOCOL.md).
 """
 import collections
 import datetime
@@ -14,8 +15,8 @@ import select
 import sys
 import time
 
-__version__ = "0.1.0-wip"
-__build_date__ = "2026-11-06 13:35"
+__version__ = "0.5.0-wip"
+__build_date__ = "2026-12-16 18:30"
 
 FX_ENQ, FX_ACK, FX_NAK, FX_STX, FX_ETX = 0x05, 0x06, 0x15, 0x02, 0x03
 
@@ -26,11 +27,19 @@ FX_ENQ, FX_ACK, FX_NAK, FX_STX, FX_ETX = 0x05, 0x06, 0x15, 0x02, 0x03
 # that reproduce Mitsubishi's manual; see docs/FXPROBE.md). They have NOT been checked against Mitsubishi's own
 # manual or a real board. The probe exists to find out how your board really behaves.
 FX_ENQ, FX_ACK, FX_NAK, FX_STX, FX_ETX = 0x05, 0x06, 0x15, 0x02, 0x03
-FX_SAFE_CMDS = (b"0", b"E0")  # device READ only. Writes/forces are never sent by the probe itself.
-# (baud, data bits, parity, stop bits): the SC-09 / GX default first, then plausible alternatives
-FX_CANDIDATE_CFGS = [(9600, 7, "E", 1), (9600, 8, "E", 1), (9600, 8, "N", 1), (9600, 7, "N", 1), (19200, 7, "E", 1),
-                     (19200, 8, "N", 1), (19200, 8, "E", 1), (38400, 7, "E", 1), (38400, 8, "N", 1),
-                     (57600, 8, "N", 1), (115200, 8, "N", 1), (4800, 7, "E", 1), (2400, 7, "E", 1)]
+FX_SAFE_CMDS = (b"0", b"E00", b"E01")  # device / program READ only. Writes/forces are never sent by the probe itself.
+# (baud, data bits, parity, stop bits). 7E1 at every speed first: the FX protocol is 7E1, the FX3U clone answers
+# ONLY at 38400 7E1 (real-hardware sweep 2026-12-16 over 300..230400 baud x 8 framings), and genuine units use
+# 9600 7E1. The 8-bit framings come last because at the right speed they get an ACK to ENQ but garbled data, which
+# used to be mistaken for success.
+FX_CANDIDATE_CFGS = [(38400, 7, "E", 1), (9600, 7, "E", 1), (19200, 7, "E", 1), (115200, 7, "E", 1),
+                     (57600, 7, "E", 1), (4800, 7, "E", 1), (2400, 7, "E", 1), (1200, 7, "E", 1),
+                     (9600, 8, "E", 1), (9600, 8, "N", 1), (9600, 7, "N", 1), (19200, 8, "N", 1), (19200, 8, "E", 1),
+                     (38400, 8, "N", 1), (57600, 8, "N", 1), (115200, 8, "N", 1)]
+# The FX3U clone's "E7 760E" download-start frame TOGGLES a write-enable latch: every second download is silently
+# ignored (still ACKed), whatever the delay and whether or not B was sent (confirmed 5/5 on 2026-12-16). GX Works2
+# therefore "succeeds" every other time. The tap reads each download back and, when writes are passed, replays an
+# ignored one once (the replay lands on the other half of the toggle).
 # Byte addresses used by the basic read command ("0"), as listed in the public write-ups.
 # (name, base, bytes per device, bit device?)  -- bit devices pack 8 per byte
 FX_BASIC_MAP = [("S", 0x0000, 8, True), ("X", 0x0080, 8, True), ("Y", 0x00A0, 8, True), ("T-contact", 0x00C0, 8, True),
@@ -78,6 +87,9 @@ FX_D_SPECIAL = {8000: "watchdog time", 8001: "PLC type and version", 8002: "memo
 # D8001 = type*1000 + version. 22 FX1S and 26 FX1N from captures (51dz.com); 24 FX2N/FX2NC and 16 (in D8101) FX3U
 # from the clone firmware above, which reports itself as an FX2N in D8001 and FX3U in D8101 like a real FX3U.
 FX_MODEL_CODES = {22: "FX1S", 26: "FX1N", 24: "FX2N/FX2NC (or an FX3 in compatibility mode)", 16: "FX3U (D8101)"}
+# D8101 type codes on FX3 PLCs. 16 = FX3U/FX3UC is from the clone firmware and matches GX Works2 calling our clone an
+# FX3U/FX3UC; the others are from memory of Mitsubishi manuals and are NOT verified.
+FX3_CODES = {16: "FX3U/FX3UC", 28: "FX3G/FX3GC (unverified code)", 29: "FX3S (unverified code)"}
 
 
 def fx_sum(inner):
@@ -232,6 +244,14 @@ def fx_disasm_program(data, base=0x805C):
             out.append(f"{addr:04X}: word 0x{w:04X} (opcode not decoded)")
         i += 2
     return out
+
+
+def fx_model_from_d8101(word):
+    """D8101 on an FX3 = type*1000 + version (16xxx = FX3U/FX3UC). Returns None for anything that is not an FX3 code."""
+    if not word or word // 1000 not in FX3_CODES:
+        return None
+    fam, ver = divmod(word, 1000)
+    return f"{FX3_CODES[fam]} V{ver // 100}.{ver % 100:02d}  [D8101 = {word}]"
 
 
 def fx_model_from_d8001(word):
@@ -460,37 +480,61 @@ def fx_probe_tests(sweep_base=None):
             ("read Y outputs (4 bytes), basic", fx_read_request(0x00A0, 4)),
             ("read M relays (8 bytes), basic", fx_read_request(0x0100, 8)),
             ("read special D8000.. (4 bytes), basic", fx_read_request(0x0E00, 4)),
+            ("read special D8101 (2 bytes, FX3 type), basic", fx_read_request(0x0ECA, 2)),
+            ("read run state M8000-M8007, basic", fx_read_request(0x01E0, 1)),
+            ("read program start (E01 at 805C, 16 bytes)", fx_frame(b"E", b"01805C10")),
             ("read 64 bytes of D, basic (the documented maximum)", fx_read_request(0x1000, 64)),
             ("read 0 bytes (should be refused)", fx_frame(b"0", b"100000")),
             ("read with a deliberately WRONG checksum (should be refused)", bytes(bad))]
 
 
-def fx_find_settings(port, cfgs, say, log, open_fn=fx_open):
-    """Try each serial setting: ENQ, then a basic read, then an extended read. Returns (cfg or None, rows)."""
-    rows = []
-    for cfg in cfgs:
-        try:
-            link = open_fn(port, cfg)
-        except (OSError, FxLinkError) as e:
-            say(f"  {fx_cfg_text(cfg):22s} could not open: {e}")
-            rows.append((cfg, "error", str(e)))
-            continue
-        try:
-            seen = []
-            for label, frame in (("ENQ", bytes([FX_ENQ])), ("read D0", fx_read_request(0x1000, 2)),
-                                 ("read D0 (E0)", fx_read_request(0x04000, 2, ext=True))):
-                reply, ms = fx_exchange(link, frame, timeout=0.35, log=log, note=f"{fx_cfg_text(cfg)}: {label}")
-                p = fx_parse_reply(reply)
-                seen.append((label, p, ms))
-        finally:
-            link.close()
-        alive = [(l, p, ms) for l, p, ms in seen if p["kind"] in ("ack", "nak", "data", "badsum")]
-        summary = ", ".join(f"{l}: {p['kind']}" for l, p, _ in seen)
-        say(f"  {fx_cfg_text(cfg):22s} {summary}")
-        rows.append((cfg, "alive" if alive else "silent", summary))
-        if alive:
-            return cfg, rows
-    return None, rows
+def fx_find_settings(port, cfgs, say, log, open_fn=fx_open, passes=2):
+    """Try each serial setting with read-only requests. A setting only counts as FOUND when a read comes back as a
+    proper data frame with a good checksum (an ACK to ENQ alone is not enough: at the right baud but the wrong
+    framing the clone still ACKs ENQ and returns garbled data). The winner is re-checked three times so a flaky
+    link is not mistaken for success. Some clones step their speed when they receive junk while idle, so a second
+    pass is made if the first finds nothing. Returns (cfg or None, rows)."""
+    rows, maybe = [], None
+    for pas in range(passes):
+        if pas:
+            say(f"  nothing found - second pass (some clones change speed after receiving junk)")
+        for cfg in cfgs:
+            try:
+                link = open_fn(port, cfg)
+            except (OSError, FxLinkError) as e:
+                say(f"  {fx_cfg_text(cfg):22s} could not open: {e}")
+                rows.append((cfg, "error", str(e)))
+                continue
+            try:
+                seen = []
+                for label, frame in (("ENQ", bytes([FX_ENQ])), ("read D8001", fx_read_request(0x0E02, 2)),
+                                     ("read D0", fx_read_request(0x1000, 2)),
+                                     ("read D0 (E0)", fx_read_request(0x04000, 2, ext=True))):
+                    reply, ms = fx_exchange(link, frame, timeout=0.35, log=log, note=f"{fx_cfg_text(cfg)}: {label}")
+                    p = fx_parse_reply(reply)
+                    seen.append((label, p, ms))
+                good = any(p["kind"] == "data" for _l, p, _ms in seen)
+                stable = 0
+                if good:
+                    for _ in range(3):
+                        reply, _ms = fx_exchange(link, fx_read_request(0x0E02, 2), timeout=0.35, log=log,
+                                                 note=f"{fx_cfg_text(cfg)}: confirm")
+                        stable += fx_parse_reply(reply)["kind"] == "data"
+            finally:
+                link.close()
+            summary = ", ".join(f"{l}: {p['kind']}" for l, p, _ in seen)
+            alive = any(p["kind"] in ("ack", "nak", "data", "badsum") for _l, p, _ms in seen)
+            if good:
+                summary += f", confirm {stable}/3"
+            say(f"  {fx_cfg_text(cfg):22s} {summary}")
+            rows.append((cfg, "found" if good and stable >= 2 else "alive" if alive else "silent", summary))
+            if good and stable >= 2:
+                return cfg, rows
+            if alive and maybe is None:
+                maybe = cfg
+    if maybe:
+        say(f"  only partial answers (ACK/NAK, no clean data). Best guess: {fx_cfg_text(maybe)}")
+    return maybe, rows
 
 
 def fx_run_probe(port, cfg, search, sweep, say, outdir, sweep_range=(0x0000, 0x2000), sweep_bytes=32,
@@ -544,7 +588,9 @@ def fx_run_probe(port, cfg, search, sweep, say, outdir, sweep_range=(0x0000, 0x2
         long_ok = t.get("read 64 bytes of D, basic (the documented maximum)", {}).get("kind") == "data"
         n = result["notes"]
         n.append(f"Serial settings that work: {fx_cfg_text(found)}"
-                 + ("   (the standard GX / SC-09 setting)" if found == (9600, 7, "E", 1) else "   (NOT the standard setting)"))
+                 + ("   (the standard GX / SC-09 setting)" if found == (9600, 7, "E", 1) else
+                    "   (typical of FX3U clones: set GX Works2 Transfer Setup to 38.4 kbps)" if found == (38400, 7, "E", 1)
+                    else "   (NOT the standard setting)"))
         n.append("ENQ handshake: " + {"ack": "ACK as expected", "nak": "NAK", "silent": "no reply (GX may still connect "
                  "without it)", None: "not tested"}.get(enq, str(enq)))
         n.append("Basic read ('0'): " + ("answers" if basic else "no data back"))
@@ -553,9 +599,25 @@ def fx_run_probe(port, cfg, search, sweep, say, outdir, sweep_range=(0x0000, 0x2
         sp = bytes.fromhex(t.get("read special D8000.. (4 bytes), basic", {}).get("data", "") or "")
         if len(sp) >= 4:
             n.append("PLC type (D8001): " + fx_model_from_d8001(sp[2] | sp[3] << 8))
+        s3 = bytes.fromhex(t.get("read special D8101 (2 bytes, FX3 type), basic", {}).get("data", "") or "")
+        m3 = fx_model_from_d8101(s3[0] | s3[1] << 8) if len(s3) >= 2 else None
+        if m3:
+            n.append("FX3 type (D8101): " + m3 + " - an FX3U reports FX2N in D8001 for compatibility, so this is the real type")
         n.append("Bad checksum is " + ("refused (like a real PLC should)" if refuses_bad else "ACCEPTED or answered - "
                  "the clone does not check sums"))
         n.append("Zero-length read is " + ("refused" if refuses_zero else "answered"))
+        rs = bytes.fromhex(t.get("read run state M8000-M8007, basic", {}).get("data", "") or "")
+        if rs:
+            n.append("PLC is " + ("RUNNING" if rs[0] & 1 else "STOPPED") + f" (M8000 byte {rs[0]:02X})")
+        pg = bytes.fromhex(t.get("read program start (E01 at 805C, 16 bytes)", {}).get("data", "") or "")
+        if pg:
+            words = " ".join(f"{pg[i] | pg[i + 1] << 8:04X}" for i in range(0, len(pg) - 1, 2))
+            n.append(f"Program read (E01 805C) works: {words}" + ("   (has END)" if "000F" in words.split() else
+                     "   (no END in the first 16 bytes)"))
+            try:
+                n.append("Program starts: " + "; ".join(fx_disasm_program(pg)[:4]))
+            except Exception:
+                pass
         if lat:
             n.append(f"Reply delay: {min(lat):.0f}-{max(lat):.0f} ms")
         if basic and ext:
@@ -1032,6 +1094,11 @@ class FxTap:
         self.stop_event = threading.Event()
         self.t0 = time.time()
         self.last = {"gx": 0.0, "plc": 0.0}
+        # download tracking: what GX wrote to program memory since its last start frame, when the PLC last
+        # acknowledged a commit (B), and a read-back check the tap runs itself once GX goes quiet after a commit
+        self.dl_written, self.b_sent, self.last_commit, self.verify_due = {}, False, None, None
+        self.dl_frames = []          # GX's E11 frames of the current download, for a replay
+        self.checks = []
         self._line(f"Who are yoUSB? fx-tap v{__version__}  started {datetime.datetime.now():%Y-%m-%d %H:%M:%S}")
         self._line(info)
         self._line("Blocking anything that changes the PLC (GX gets NAK)" if block_writes else
@@ -1063,6 +1130,9 @@ class FxTap:
                     if self.split[side].buf and now - self.last[side] > 0.3:
                         for u in self.split[side].flush():
                             self._unit(side, u, forwarded=True)
+                if self.verify_due and now >= self.verify_due and now - self.last["gx"] > 0.25:
+                    self.verify_due = None
+                    self._verify_download()
         finally:
             self.close()
 
@@ -1105,6 +1175,15 @@ class FxTap:
                 sp, addr, data = self.pending_write
                 for i, b in enumerate(data):
                     self.mem_written[(sp, addr + i)] = b
+                    if sp == "ext" and addr >= 0x18000:
+                        self.dl_written[addr - 0x10000 + i] = b
+            body = u[1:u.index(b"\x03")] if u[:1] == b"\x02" and b"\x03" in u else b""
+            if body == b"E7760E":
+                self.dl_written, self.dl_frames = {}, []
+            elif body[:3] == b"E11":
+                self.dl_frames.append(bytes(u))
+            elif body == b"B":
+                self.b_sent = True
             for line in fx_decode_stream(u):
                 for part in line.split("[")[1:]:
                     name = part.split("]", 1)[0]
@@ -1124,6 +1203,12 @@ class FxTap:
                            "Restart the tap with --plc-baud set to the new speed.")
         else:
             self.junk_run = 0
+        if self.b_sent and u[:1] in (bytes([FX_ACK]), bytes([FX_NAK])):
+            self.b_sent = False
+            if u[0] == FX_ACK:
+                self.last_commit = time.time()
+                if self.dl_written and not self.block:
+                    self.verify_due = time.time() + 0.4
         self.stats["plc " + ("data" if is_frame else fx_unit_kind(u).rstrip("!"))] += 1
         if is_frame and self.pending_read:
             p = fx_parse_reply(u)
@@ -1141,6 +1226,73 @@ class FxTap:
                     extra = "   -> " + "; ".join(notes)
             self.pending_read = None
         self._show("plc", u, extra)
+
+    def _readback_mismatch(self, written):
+        """(bytes differing, bytes checked) reading program memory back from the PLC. Reads start at 805C or above
+        (a read that starts lower returns a stale parameter view on the clone)."""
+        addrs = sorted(a for a in written if a >= 0x805C)
+        runs, start, prev = [], None, None
+        for a in addrs:
+            if start is None or a != prev + 1:
+                if start is not None:
+                    runs.append((start, prev))
+                start = a
+            prev = a
+        if start is not None:
+            runs.append((start, prev))
+        bad = total = 0
+        for a0, a1 in runs:
+            a = a0
+            while a <= a1:
+                n = min(64, a1 - a + 1)
+                reply, _ms = fx_exchange(self.plc, fx_frame(b"E", f"01{a:04X}{n:02X}".encode()), timeout=0.8,
+                                         log=self.log, note="tap check: read back download")
+                p = fx_parse_reply(reply)
+                want = bytes(written[a + i] for i in range(n))
+                total += n
+                if p["kind"] != "data" or p["data"] != want:
+                    bad += n
+                a += n
+        return bad, total
+
+    def _replay_download(self):
+        """Send GX's download again ourselves (only when writes are passed). Same frames, same order."""
+        for fr in [fx_frame(b"E7", b"760E")] + list(self.dl_frames) + [fx_frame(b"E8", b"760E"), fx_frame(b"B")]:
+            reply, _ms = fx_exchange(self.plc, fr, timeout=3.0, log=self.log, note="tap replay", unsafe_ok=True)
+            if fr == fx_frame(b"E7", b"760E"):
+                time.sleep(0.6)
+
+    def _verify_download(self):
+        """Read back what GX just downloaded, straight from the PLC, while GX is quiet. The clone ACKs program writes
+        even when it ignores them, so GX alone cannot tell. When writes are passed and the download was ignored, the
+        tap replays it once (the clone's start frame toggles write-enable, so the replay lands) and checks again."""
+        written = dict(self.dl_written)
+        self.dl_written = {}
+        if not any(a >= 0x805C for a in written):
+            return
+        bad, total = self._readback_mismatch(written)
+        if bad and not self.block and self.dl_frames:
+            self._line(f"TAP CHECK: the PLC ignored GX's download ({bad} of {total} bytes differ). This clone ignores "
+                       f"every second download - replaying it once...")
+            self._replay_download()
+            bad, total = self._readback_mismatch(written)
+            msg = (f"TAP CHECK: replayed download LANDED - {total} bytes read back identical. (GX will not know; its "
+                   f"own verify, if it ran before this, may have said 'mismatch'.)" if not bad else
+                   f"!! TAP CHECK: the replay was ignored too ({bad} of {total} bytes differ). Write again from GX, or "
+                   f"power-cycle the PLC first.")
+        elif bad:
+            msg = (f"!! TAP CHECK: the PLC IGNORED the program download ({bad} of {total} bytes differ on read-back). "
+                   f"GX may still report success. This clone ignores every second download: write again from GX.")
+        else:
+            msg = f"TAP CHECK: program download LANDED - {total} bytes read back identical."
+        if not bad and not self.block:
+            # the clone's next start frame would now be the ignored half of its toggle: spend it, so GX's next
+            # download lands first time (an empty E7/E8 760E pair writes no program memory)
+            for fr in (fx_frame(b"E7", b"760E"), fx_frame(b"E8", b"760E")):
+                fx_exchange(self.plc, fr, timeout=1.0, log=self.log, note="tap: prime write-enable", unsafe_ok=True)
+            msg += "  (write-enable re-armed: the next download from GX should land first time)"
+        self.checks.append(msg)
+        self._line(msg)
 
     def close(self):
         if self.tr.closed:
@@ -1203,6 +1355,8 @@ class FxTap:
             for k, v in self.names.most_common():
                 f.write(f"  {v:5d} x  {k}\n")
             f.write(f"\nbytes read back: {len(self.mem_read)}   bytes written: {len(self.mem_written)}\n")
+            for c in self.checks:
+                f.write(c + "\n")
             f.write("\nUnknown frames are the interesting ones: look for 'unknown kind' and 'other bytes' in "
                     "transcript.txt and send them over for decoding.\n")
 

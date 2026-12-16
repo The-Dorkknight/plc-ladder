@@ -5,8 +5,8 @@ Probe (was PLC Probe) are tabs inside it.
 
 Runs a small web server on your own computer (no internet, no cloud) and opens the app in your browser.
 
-WORK IN PROGRESS, reverse-engineered, never tested on real hardware. The compiled bytes match the one real program
-we captured, but are unverified for other addresses. PolyForm Noncommercial 1.0.0 - free for non-commercial use,
+WORK IN PROGRESS, reverse-engineered. Reads, forces, RUN/STOP and program download were checked on a real FX3U clone
+(2026-12-16); compiled bytes beyond simple contacts/coils are still unverified. PolyForm Noncommercial 1.0.0 - free for non-commercial use,
 with credit. No warranty.
 
 Run:  python3 ladder_server.py        (opens http://127.0.0.1:8733 in your browser)
@@ -23,11 +23,12 @@ import urllib.parse
 import webbrowser
 
 import fxlink
+import fxtools_service
 import ladder
 import plcservice
 
-__version__ = "0.3.1-wip"
-__build_date__ = "2026-11-09 16:49"
+__version__ = "0.5.0-wip"
+__build_date__ = "2026-12-16 18:30"
 
 WEB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 
@@ -111,8 +112,12 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._json({"ports": plcservice.list_ports(),
                                "settings": list(plcservice.SETTINGS), "posix": os.name == "posix",
                                "tapcfg": _tap_config()})
+        if path == "/api/cooldown":
+            return self._json({"cooldown": round(SESSION.cooldown_remaining(), 1), "total": SESSION.cooldown.seconds})
         if path == "/api/state":
             return self._json(SESSION.state(int(q.get("since", 0) or 0)))
+        if path == "/api/rosetta/program":
+            return self._json({"text": fxtools_service.program_text()})
         if path == "/api/job":
             return self._json(JOB.snapshot(int(q.get("since", 0) or 0)))
         return super().do_GET()
@@ -126,6 +131,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             return self._json({"error": "bad JSON"}, 400)
         try:
             return self._json(self._route(path, body))
+        except plcservice.plccore.CooldownError as e:     # the UI turns this into a countdown prompt
+            return self._json({"error": str(e), "cooldown": round(e.remaining, 1)})
         except (plcservice.plccore.PlcError, fxlink.FxLinkError, ValueError, RuntimeError, OSError) as e:
             return self._json({"error": str(e)})
         except Exception as e:                       # never crash the server on a bad request
@@ -135,7 +142,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/compile":
             return ladder.compile_ladder(b)
         if path == "/api/connect":
-            ok = SESSION.connect(b.get("port", ""), b.get("settings", "9600 7E1"), bool(b.get("demo")))
+            ok = SESSION.connect(b.get("port", ""), b.get("settings", plcservice.DEFAULT_SETTINGS), bool(b.get("demo")))
             return {"ok": ok}
         if path == "/api/disconnect":
             SESSION.disconnect()
@@ -168,6 +175,8 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         if path == "/api/job/stop":
             JOB.stop()
             return {"ok": True}
+        if path == "/api/rosetta/decode":
+            return fxtools_service.decode_text(b.get("text") or "", b.get("name") or "")
         if path == "/api/decode":
             return {"lines": _decode_text(b.get("text"))}
         if path == "/api/disasm":

@@ -1,0 +1,5 @@
+# verbatim copies of other people's web pages: kept in the zip, not published
+docs/archive/raw-captures/
+__pycache__/
+.pytest_cache/
+rosetta/results/

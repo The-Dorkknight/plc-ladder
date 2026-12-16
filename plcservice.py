@@ -2,7 +2,8 @@
 background job (probe or tap). The web server calls into this; nothing here draws anything.
 
 Every read is safe. Anything that changes the PLC (force, write D, RUN/STOP) is refused unless writing has been
-enabled for the session. WORK IN PROGRESS, reverse-engineered, never tested on real hardware.
+enabled for the session. WORK IN PROGRESS, reverse-engineered; reads, forces, RUN/STOP and program download were
+checked on a real FX3U clone on 2026-12-16 (see docs/PROTOCOL.md).
 PolyForm Noncommercial 1.0.0. Required Notice: Copyright Matthew Armstrong
 """
 import datetime
@@ -12,11 +13,16 @@ import threading
 import time
 
 import fxlink
+import fxtools_service
 import ladder
 import plccore
 
-SETTINGS = {"9600 7E1": (9600, 7, "E", 1), "19200 7E1": (19200, 7, "E", 1), "9600 8N1": (9600, 8, "N", 1),
-            "19200 8N1": (19200, 8, "N", 1), "38400 7E1": (38400, 7, "E", 1), "115200 7E1": (115200, 7, "E", 1)}
+# 38400 7E1 first: the FX3U clone answers there only (and GX Works2 connects to it at 38.4k). 9600 7E1 is the genuine
+# Mitsubishi / SC-09 default.
+SETTINGS = {"38400 7E1": (38400, 7, "E", 1), "9600 7E1": (9600, 7, "E", 1), "19200 7E1": (19200, 7, "E", 1),
+            "57600 7E1": (57600, 7, "E", 1), "115200 7E1": (115200, 7, "E", 1), "9600 8N1": (9600, 8, "N", 1),
+            "19200 8N1": (19200, 8, "N", 1)}
+DEFAULT_SETTINGS = "38400 7E1"
 BIT_KINDS = ("X", "Y", "M", "S", "T", "C")
 
 
@@ -82,6 +88,8 @@ class Session:
         self.demo = False
         self.log_lines = []
         self.program = None             # {"lines": [...], "raw": "hex"}
+        self.cooldown = plccore.WriteCooldown()
+        self.sending = ""               # progress text while a download runs
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._poll_loop, daemon=True)
         self._thread.start()
@@ -93,21 +101,29 @@ class Session:
         del self.log_lines[:-400]
 
     def state(self, since=0):
+        if not self.lock.acquire(timeout=0.25):          # a download is holding the link: answer from what we have
+            return dict(connected=self.client is not None, status=self.status, running=self.running, port=self.port,
+                        demo=self.demo, allow_write=self.allow_write, values=dict(self.values),
+                        log=self.log_lines[-200:], program=self.program, busy=True, sending=self.sending,
+                        cooldown=round(self.cooldown_remaining(), 1), cooldown_total=self.cooldown.seconds)
+        self.lock.release()
         with self.lock:
             return dict(connected=self.client is not None, status=self.status, running=self.running,
                         port=self.port, demo=self.demo, allow_write=self.allow_write,
-                        values=dict(self.values), log=self.log_lines[-200:], program=self.program)
+                        values=dict(self.values), log=self.log_lines[-200:], program=self.program,
+                        cooldown=round(self.cooldown.remaining(self.port), 1) if self.port and not self.demo else 0,
+                        cooldown_total=self.cooldown.seconds, sending=self.sending)
 
     # -- connection
     def connect(self, port, settings, demo=False):
-        cfg = SETTINGS.get(settings, SETTINGS["9600 7E1"])
+        cfg = SETTINGS.get(settings, SETTINGS[DEFAULT_SETTINGS])
         with self.lock:
             self._close()
             try:
                 if demo:
                     if os.name != "posix":
                         raise fxlink.FxLinkError("demo mode needs Linux or macOS")
-                    self._sim = fxlink.SimFxPlc(cls="both", accept_writes=True).start()
+                    self._sim = fxlink.SimFxPlc(cls="both", accept_writes=True, expect=cfg).start()
                     self._link = self._sim.open(self._sim.path, cfg)
                     self.log("DEMO: connected to a simulated PLC (no hardware).")
                 else:
@@ -115,7 +131,8 @@ class Session:
                         raise fxlink.FxLinkError("choose a serial port first")
                     self._link = fxlink.fx_open(port, cfg)
                     self.log(f"Opened {port} at {fxlink.fx_cfg_text(cfg)}")
-                self.client = plccore.FxClient(self._link, allow_write=self.allow_write)
+                self.client = plccore.FxClient(self._link, allow_write=self.allow_write,
+                                               port="demo" if demo else port, cooldown=self.cooldown)
                 self.port, self.demo = ("demo" if demo else port), demo
                 if not self.client.ping():
                     self.log("! No ACK to ENQ. Wrong port or settings? (Still connected - try again or use the Probe.)")
@@ -220,7 +237,7 @@ class Session:
     def run_stop(self, run):
         with self.lock:
             self._need().set_run(bool(run))
-            self.log("Sent RUN (experimental)" if run else "Sent STOP (experimental)")
+            self.log("Sent RUN (forced M8035 + M8036)" if run else "Sent STOP (forced M8037)")
 
     def read_program(self, nbytes=256):
         with self.lock:
@@ -229,9 +246,16 @@ class Session:
             self.log(f"Read {len(prog)} program bytes.")
             return self.program
 
-    def send_program(self, data, base=0x805C):
-        """Download compiled program bytes to the PLC, safely: PLC must be STOPPED, the current program is backed up to
-        a file first, the new one is read back and compared, and the backup is written back if the check fails."""
+    def cooldown_remaining(self):
+        return self.cooldown.remaining(self.port) if self.port and not self.demo else 0.0
+
+    def send_program(self, data, base=plccore.PROGRAM_BASE):
+        """Download compiled program bytes to the PLC, safely:
+        - refuses (CooldownError, with seconds left) while a hold is active (set when the PLC ignored every retry);
+        - the PLC must be STOPPED; the current program is backed up to a file first;
+        - every chunk is read back before the commit (B) is sent, and ignored writes are retried after a pause, so a
+          failed download never commits anything and the old program stays in flash. The FX3U clone ignores every
+          second write bracket (its start frame toggles write-enable), so one quick retry is normal."""
         with self.lock:
             c = self._need()
             if not self.allow_write:
@@ -240,6 +264,8 @@ class Session:
                 raise plccore.PlcError("program must be whole words and end with END (0F 00)")
             if len(data) > 0x2000:
                 raise plccore.PlcError("program too large for this version")
+            if not self.demo:
+                self.cooldown.check(self.port)
             if c.is_running():
                 raise plccore.PlcError("the PLC is RUNNING - put it in STOP first (switch on the unit, or Monitor > STOP)")
             old = c.read_program(max(len(data), 256), base)
@@ -252,29 +278,30 @@ class Session:
                 f.write(old)
             self.log(f"Backed up existing program ({len(old)} bytes) to {bpath}")
             self.log(f"Writing {len(data)} bytes at 0x{base:04X}...")
+
+            def progress(text):
+                self.sending = text
+                self.log(text)
             try:
-                for n in c.write_program(data, base):
+                for n in c.write_program(data, base, progress=progress, ignore_cooldown=self.demo):
                     self.log("! " + n)
+            except plccore.CooldownError as e:
+                self.log(f"! {e}")
+                raise
             except plccore.PlcError as e:
                 self.log(f"! {e}")
-                try:
-                    c.write_program(old, base)
-                    self.log("Old program written back (in case part of the new one landed).")
-                except Exception as e2:
-                    self.log(f"! could not write the old program back: {e2}")
-                raise plccore.PlcError(f"{e}.  The PLC's old program was backed up to {bpath}")
+                raise plccore.PlcError(f"{e}.  Backup of the old program: {bpath}")
+            finally:
+                self.sending = ""
             back = c.read_program(len(data), base)
             if back[:len(data)] == data:
-                self.log("Program written and verified by read-back.")
+                self.log("Program written, committed and verified by read-back.")
                 self.program = dict(lines=fxlink.fx_disasm_program(back), raw=back.hex(" "))
-                return dict(ok=True, backup=bpath, bytes=len(data), verified=True)
-            self.log("! Read-back did NOT match - restoring the backup.")
-            try:
-                c.write_program(old, base)
-                self.log("Backup written back.")
-            except Exception as e:
-                self.log(f"! restore failed: {e} - backup file is at {bpath}")
-            raise plccore.PlcError(f"read-back mismatch (backup kept at {bpath})")
+                return dict(ok=True, backup=bpath, bytes=len(data), verified=True,
+                            cooldown=self.cooldown.remaining(self.port))
+            self.log("! Final read-back did NOT match although every chunk checked out. The backup is at "
+                     f"{bpath}; send it back after the cooldown if needed.")
+            raise plccore.PlcError(f"final read-back mismatch (backup kept at {bpath})")
 
     def close(self):
         self._stop.set()
@@ -291,6 +318,7 @@ class Job:
         self.running = False
         self.outdir = ""
         self._tap = None
+        self._stop = threading.Event()
         self._lock = threading.Lock()
 
     def say(self, text=""):
@@ -314,7 +342,12 @@ class Job:
             self.kind, self.lines, self.running = kind, [], True
         base = os.path.join(os.path.expanduser("~"), "PLCProbe")
         self.outdir = os.path.join(base, f"{kind}_" + datetime.datetime.now().strftime("%Y%m%d_%H%M%S"))
-        target = self._run_probe if kind == "probe" else self._run_tap
+        self._stop.clear()
+        if kind in fxtools_service.KINDS:
+            self.outdir = os.path.join(fxtools_service.rosetta.OUTDIR, "results")
+            target = lambda a: fxtools_service.run(kind, a, self.say, self._stop)
+        else:
+            target = self._run_probe if kind == "probe" else self._run_tap
         threading.Thread(target=self._guard, args=(target, a), daemon=True).start()
 
     def _guard(self, fn, a):
@@ -329,7 +362,7 @@ class Job:
             self.say("— finished —")
 
     def _run_probe(self, a):
-        cfg = SETTINGS.get(a.get("settings"), SETTINGS["9600 7E1"])
+        cfg = SETTINGS.get(a.get("settings"), SETTINGS[DEFAULT_SETTINGS])
         sim, open_fn, port = None, fxlink.fx_open, a.get("port") or ""
         if a.get("demo"):
             if os.name != "posix":
@@ -350,14 +383,14 @@ class Job:
         self.say(f"\nResults saved in {self.outdir}")
 
     def _run_tap(self, a):
-        cfg = SETTINGS.get(a.get("settings"), SETTINGS["9600 7E1"])
-        gxcfg = SETTINGS.get(a.get("gx_settings"), cfg)       # GX usually talks 9600 while the clone may sit elsewhere
+        cfg = SETTINGS.get(a.get("settings"), SETTINGS[DEFAULT_SETTINGS])
+        gxcfg = SETTINGS.get(a.get("gx_settings") or "", cfg)   # blank = same as the PLC side (GX Works2 used 38.4k on the FX3U clone)
         sim = gx = plc = ev = None
         try:
             if a.get("demo"):
                 if os.name != "posix":
                     raise SystemExit("demo needs Linux or macOS")
-                sim = fxlink.SimFxPlc(accept_writes=True).start()
+                sim = fxlink.SimFxPlc(accept_writes=True, expect=cfg).start()
                 plc = sim.open(sim.path, cfg)
                 gx = fxlink._PtyGxLink()
                 ev = threading.Event()
@@ -394,5 +427,6 @@ class Job:
         self.say(f"\nResults saved in {self.outdir}")
 
     def stop(self):
+        self._stop.set()
         if self._tap:
             self._tap.stop()

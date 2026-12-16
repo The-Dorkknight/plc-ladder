@@ -63,6 +63,7 @@ class TestCli(unittest.TestCase):
         r = run("tap", "--demo", "--pass-writes", "--seconds", "3", "--out", out)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertTrue(os.path.exists(os.path.join(out, "program_written.hex")))
+        self.assertIn("TAP CHECK: program download LANDED", r.stdout)     # the tap reads the download back itself
 
 
 if __name__ == "__main__":

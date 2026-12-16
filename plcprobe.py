@@ -9,7 +9,8 @@ Split out of Who are yoUSB? and PLC Panel for when you need to dig into the wire
   tap     - sit between GX Developer and the PLC, pass the bytes through and record + decode both directions
 
 Everything the probe sends is read-only. The tap blocks anything that would change the PLC unless you pass
---pass-writes. All of it is reverse-engineered and has NEVER been tested on real hardware.
+--pass-writes. All of it is reverse-engineered; the probe and the download sequence were checked on a real FX3U
+clone on 2026-12-16 (38400 7E1). The tap reads a download back after GX commits it and says whether it landed.
 
 PolyForm Noncommercial 1.0.0 - free for non-commercial use, with credit. No warranty.
 
@@ -23,11 +24,12 @@ import threading
 
 import fxlink
 
-__version__ = "0.1.0-wip"
-__build_date__ = "2026-11-06 13:35"
+__version__ = "0.5.0-wip"
+__build_date__ = "2026-12-16 18:30"
 
-SETTINGS = {"9600 7E1": (9600, 7, "E", 1), "19200 7E1": (19200, 7, "E", 1), "9600 8N1": (9600, 8, "N", 1),
-            "19200 8N1": (19200, 8, "N", 1), "38400 7E1": (38400, 7, "E", 1), "115200 7E1": (115200, 7, "E", 1)}
+SETTINGS = {"38400 7E1": (38400, 7, "E", 1), "9600 7E1": (9600, 7, "E", 1), "19200 7E1": (19200, 7, "E", 1),
+            "57600 7E1": (57600, 7, "E", 1), "115200 7E1": (115200, 7, "E", 1), "9600 8N1": (9600, 8, "N", 1),
+            "19200 8N1": (19200, 8, "N", 1)}   # 38400 7E1 first: the FX3U clone answers only there
 
 
 def _out_dir(given, prefix):
@@ -108,7 +110,7 @@ def cmd_tap(a):
         if a.demo:
             if os.name != "posix":
                 sys.exit("--demo needs Linux or macOS.")
-            sim = fxlink.SimFxPlc(accept_writes=True).start()
+            sim = fxlink.SimFxPlc(accept_writes=True, expect=cfg).start()
             plc = sim.open(sim.path, cfg)
             gx = fxlink._PtyGxLink()
             demo_ev = threading.Event()
@@ -166,7 +168,7 @@ def run_gui():
     ttk.Combobox(bar, textvariable=port_var, values=ports, width=16).pack(side="left", padx=4)
     if ports:
         port_var.set(ports[0])
-    set_var = tk.StringVar(value="9600 7E1")
+    set_var = tk.StringVar(value="38400 7E1")
     ttk.Combobox(bar, textvariable=set_var, values=list(SETTINGS), width=10).pack(side="left", padx=4)
     demo_var = tk.BooleanVar(value=False)
     if os.name == "posix":
@@ -223,7 +225,7 @@ def main():
 
     p = sp.add_parser("probe", help="find settings + read-only fingerprint tests (+ optional memory sweep)")
     p.add_argument("--port")
-    p.add_argument("--settings", default="9600 7E1", choices=list(SETTINGS))
+    p.add_argument("--settings", default="38400 7E1", choices=list(SETTINGS))
     p.add_argument("--no-search", action="store_true", help="only try --settings, don't search")
     p.add_argument("--sweep", action="store_true", help="read across a memory range and log what answers")
     p.add_argument("--sweep-start", type=lambda x: int(x, 0), default=0x0000)
@@ -246,7 +248,7 @@ def main():
     p = sp.add_parser("tap", help="sit between GX Developer and the PLC and record + decode traffic")
     p.add_argument("--plc", help="the real PLC port")
     p.add_argument("--gx", help="the port GX uses (com0com pair end on Windows; default: a pty on Linux/macOS)")
-    p.add_argument("--settings", default="9600 7E1", choices=list(SETTINGS))
+    p.add_argument("--settings", default="38400 7E1", choices=list(SETTINGS))
     p.add_argument("--pass-writes", action="store_true", help="forward writes/forces/downloads too (default: block)")
     p.add_argument("--seconds", type=float)
     p.add_argument("--out")

@@ -1,0 +1,233 @@
+ROSETTA TEST PROGRAM  (rosetta.py 0.1.0-wip, built 2026-12-16 18:10)
+==============================================================================
+PLC: the FX3U clone. GX Works2: new project, FXCPU, FX3U/FX3UC, Simple project, Ladder.
+Type every line into the empty ladder and press Enter after each one. Each row starts with its anchor
+LDI M<row> (a normally-closed M contact). Keep the order exactly: the decoder counts the anchors.
+Rows marked DRAW are drawn with the mouse (GX turns the drawing into MPS / ORB / ANB itself).
+72 rows. Allow about 30 minutes. Then: Convert (F4), Write to PLC, RUN, close GX. Done with GX.
+
+
+--- 1  NEW DEVICE TYPES AS CONTACTS ---------------------------------------
+
+row  0    LDI M0                ; T contact group (100 ms timer)
+          AND T5                
+          OUT M100              
+row  1    LDI M1                ; T contact, 10 ms timer range
+          AND T200              
+          OUT M101              
+row  2    LDI M2                ; T contact, retentive timer range
+          AND T250              
+          OUT M102              
+row  3    LDI M3                ; C contact group (16-bit counter)
+          AND C6                
+          OUT M103              
+row  4    LDI M4                ; C contact, 32-bit counter range
+          AND C200              
+          OUT M104              
+row  5    LDI M5                ; S (state relay) group
+          AND S7                
+          OUT M105              
+row  6    LDI M6                ; special relay M8013 (1 s clock)
+          AND M8013             
+          OUT M106              
+row  7    LDI M7                ; special relay M8000 (always on in RUN)
+          AND M8000             
+          OUT M107              
+row  8    LDI M8                ; M above 255 (second M block)
+          AND M300              
+          OUT M108              
+row  9    LDI M9                ; M1536 (higher M block)
+          AND M1536             
+          OUT M109              
+row 10    LDI M10               ; X numbering is octal: X17 is the 16th input
+          AND X17               
+          OUT M110              
+row 11    LDI M11               ; Y numbering is octal: Y21 is the 18th output
+          AND Y21               
+          OUT M111              
+
+--- 2  CONTACT FLAVOURS ---------------------------------------------------
+
+row 12    LDI M12               ; ANI operation code
+          ANI X1                
+          OUT M112              
+row 13    LDI M13               ; OR operation code
+          OR X2                 
+          OUT M113              
+row 14    LDI M14               ; ORI operation code
+          ORI X3                
+          OUT M114              
+row 15    LDI M15               ; rising-edge contact ANDP
+          ANDP X4               
+          OUT M115              
+row 16    LDI M16               ; falling-edge contact ANDF
+          ANDF X5               
+          OUT M116              
+row 17    LDI M17               ; rising-edge OR contact ORP
+          ORP X6                
+          OUT M117              
+row 18    LDI M18               ; INV (invert)
+          INV                   
+          OUT M118              
+row 19    LDI M19               ; compare contact AND= with a D and a K operand
+          AND= D100 K1234       
+          OUT M119              
+row 20    LDI M20               ; 32-bit compare contact ANDD=
+          ANDD= D104 K123456    
+          OUT M120              
+
+--- 3  TIMERS AND COUNTERS ------------------------------------------------
+
+row 21    LDI M21               ; 100 ms timer coil and a K preset
+          OUT T10 K123          
+row 22    LDI M22               ; 10 ms timer coil
+          OUT T201 K45          
+row 23    LDI M23               ; retentive timer coil
+          OUT T250 K67          
+row 24    LDI M24               ; timer preset taken from a D register
+          OUT T11 D10           
+row 25    LDI M25               ; 16-bit counter coil and preset
+          OUT C10 K89           
+row 26    LDI M26               ; 32-bit counter, preset above 32767
+          OUT C200 K100000      
+
+--- 4  SET / RESET / PULSE ------------------------------------------------
+
+row 27    LDI M27               ; SET on an S relay
+          SET S20               
+row 28    LDI M28               ; RST on an S relay
+          RST S20               
+row 29    LDI M29               ; SET on M above 255
+          SET M301              
+row 30    LDI M30               ; RST of a timer
+          RST T250              
+row 31    LDI M31               ; RST of a 16-bit counter
+          RST C10               
+row 32    LDI M32               ; RST of a 32-bit counter
+          RST C200              
+row 33    LDI M33               ; RST of a word device
+          RST D101              
+row 34    LDI M34               ; PLS (one-scan pulse on rising edge)
+          PLS M180              
+row 35    LDI M35               ; PLF (one-scan pulse on falling edge)
+          PLF M181              
+
+--- 5  APPLIED INSTRUCTIONS -----------------------------------------------
+
+row 36    LDI M36               ; MOV (FNC 12) with K and D operands
+          MOV K1234 D100        
+row 37    LDI M37               ; MOV D to D
+          MOV D101 D102         
+row 38    LDI M38               ; pulse variant MOVP
+          MOVP K5 D103          
+row 39    LDI M39               ; 32-bit DMOV and a 32-bit K
+          DMOV K123456 D104     
+row 40    LDI M40               ; hex constant H
+          MOV H1F2E D106        
+row 41    LDI M41               ; ADD (FNC 20), three operands
+          ADD D106 K7 D107      
+row 42    LDI M42               ; SUB (FNC 21)
+          SUB D107 K3 D108      
+row 43    LDI M43               ; MUL (FNC 22), 32-bit result D110-D111
+          MUL D106 K3 D110      
+row 44    LDI M44               ; DIV (FNC 23), quotient D112, remainder D113
+          DIV D106 K7 D112      
+row 45    LDI M45               ; INC (FNC 24)
+          INC D114              
+row 46    LDI M46               ; DEC (FNC 25)
+          DEC D115              
+row 47    LDI M47               ; CMP (FNC 10) with a bit-device result M140-M142
+          CMP K50 D100 M140     
+row 48    LDI M48               ; BMOV (FNC 15) block move
+          BMOV D100 D116 K4     
+row 49    LDI M49               ; FMOV (FNC 16) fill
+          FMOV K0 D120 K5       
+row 50    LDI M50               ; digit-grouped bit source K4X0
+          MOV K4X0 D125         
+row 51    LDI M51               ; digit-grouped bit destination K2M150
+          MOV D100 K2M150       
+row 52    LDI M52               ; timer current value as a word operand
+          MOV T10 D126          
+row 53    LDI M53               ; counter current value as a word operand
+          MOV C10 D127          
+row 54    LDI M54               ; index register Z0 on an operand
+          MOV D0Z0 D128         
+
+--- 6  BUILT-IN AD / DA ---------------------------------------------------
+
+row 55    LDI M55               ; AD channel 0 copied to D130 every scan
+          MOV D8030 D130        
+row 56    LDI M56               ; AD channel 1 copied to D131
+          MOV D8031 D131        
+row 57    LDI M57               ; D132 drives DA channel 0 (0-1000 on similar boards)
+          MOV D132 D8033        
+row 58    LDI M58               ; D133 drives DA channel 1
+          MOV D133 D8034        
+
+--- 7  MASTER CONTROL -----------------------------------------------------
+
+row 59    LDI M59               ; MC (master control) with nesting N0
+          MC N0 M160            
+row 60    LDI M60               ; MCR (end of master control)
+          OUT M161              
+          MCR N0                
+
+--- 8  LIVE SIGNALS (they run by themselves in RUN) -----------------------
+
+row 61    LDI M61               ; T12 counts up 10 per second for 50 minutes
+          OUT T12 K30000        
+row 62    LDI M62               ; C11 counts up 1 per second
+          AND M8013             
+          OUT C11 K30000        
+row 63    LDI M63               ; T13 / T14 flasher: T13 contact toggles at 1 Hz
+          ANI T14               
+          OUT T13 K5            
+row 64    LDI M64               ; flasher, second half
+          AND T13               
+          OUT T14 K5            
+row 65    LDI M65               ; S31 follows the 1 s clock (on)
+          AND M8013             
+          SET S31               
+row 66    LDI M66               ; S31 follows the 1 s clock (off)
+          ANI M8013             
+          RST S31               
+row 67    LDI M67               ; C12 counts clock pulses to 2
+          AND M8013             
+          OUT C12 K2            
+row 68    LDI M68               ; C12 resets half a second after it fills: contact on 0.5 s in 2 s
+          AND C12               
+          ANI M8013             
+          RST C12               
+
+--- 9  DRAW THESE THREE RUNGS ---------------------------------------------
+
+row 69  DRAW  (MPS / MPP (two coils off one contact))
+         |--|/|------+--| |------( M170 )
+         |   M69     |  X10
+         |           +--| |------( M171 )
+         |              X11
+         (GX stores it as: LDI M69 / MPS / AND X10 / OUT M170 / MPP / AND X11 / OUT M171)
+
+row 70  DRAW  (ORB (two series branches in parallel))
+         |--|/|------| |----+----( M172 )
+         |   M70     X12    |
+         |--| |------| |----+
+         |   X13      X14
+         (GX stores it as: LDI M70 / AND X12 / LD X13 / AND X14 / ORB / OUT M172)
+
+row 71  DRAW  (ANB (a parallel block in series))
+         |--|/|------+--| |--+---( M173 )
+         |   M71     |  X15  |
+         |           +--| |--+
+         |              X16
+         (GX stores it as: LDI M71 / LD X15 / OR X16 / ANB / OUT M173)
+
+
+END   (already there in a new project)
+
+AFTERWARDS (Linux laptop, GX not needed again):
+  1. Leave the PLC in RUN for a minute.
+  2. python3 tools/rosetta.py readback     (or double-click Rosetta-Readback)
+  3. python3 tools/fxscan.py map           (or double-click FX-Scan)  - finds T, C, S in memory
+  4. python3 tools/fxscan.py adda          - turn the AD inputs / watch the DA outputs
+  Send me the rosetta/results folder.

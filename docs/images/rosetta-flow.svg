@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 300" font-family="DejaVu Sans, Arial, sans-serif">
+  <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#12514d"/></marker></defs>
+  <rect width="900" height="300" fill="#fffdf7"/>
+  <text x="450" y="30" text-anchor="middle" font-size="19" font-weight="700" fill="#12514d">One GX session, then never again</text>
+  <rect x="30" y="60" width="200" height="120" rx="14" fill="#fdf3dc" stroke="#9a6b12" stroke-width="2"/>
+  <text x="130" y="88" text-anchor="middle" font-size="15" font-weight="700" fill="#9a6b12">GX laptop</text>
+  <text x="130" y="112" text-anchor="middle" font-size="12" fill="#3d5560">type 72 Rosetta rows</text>
+  <text x="130" y="130" text-anchor="middle" font-size="12" fill="#3d5560">Convert, Write to PLC</text>
+  <text x="130" y="148" text-anchor="middle" font-size="12" fill="#3d5560">switch to RUN</text>
+  <text x="130" y="168" text-anchor="middle" font-size="11" fill="#9a6b12">stays offline, nothing installed</text>
+  <line x1="232" y1="120" x2="338" y2="120" stroke="#12514d" stroke-width="3" marker-end="url(#ar)"/>
+  <text x="285" y="110" text-anchor="middle" font-size="11" fill="#3d5560">once</text>
+  <rect x="340" y="60" width="200" height="120" rx="14" fill="#d9efed" stroke="#12514d" stroke-width="2"/>
+  <text x="440" y="88" text-anchor="middle" font-size="15" font-weight="700" fill="#12514d">FX3U clone</text>
+  <text x="440" y="112" text-anchor="middle" font-size="12" fill="#3d5560">stores GX's own words</text>
+  <text x="440" y="130" text-anchor="middle" font-size="12" fill="#3d5560">runs the live signals:</text>
+  <text x="440" y="148" text-anchor="middle" font-size="12" fill="#3d5560">T12, C11, S31, T13, AD/DA</text>
+  <line x1="542" y1="120" x2="648" y2="120" stroke="#12514d" stroke-width="3" marker-end="url(#ar)"/>
+  <text x="595" y="110" text-anchor="middle" font-size="11" fill="#3d5560">read-only</text>
+  <rect x="650" y="60" width="220" height="120" rx="14" fill="#dff3e4" stroke="#1d8a4a" stroke-width="2"/>
+  <text x="760" y="88" text-anchor="middle" font-size="15" font-weight="700" fill="#1d8a4a">Linux laptop</text>
+  <text x="760" y="112" text-anchor="middle" font-size="12" fill="#3d5560">rosetta readback: words</text>
+  <text x="760" y="130" text-anchor="middle" font-size="12" fill="#3d5560">fxscan map: where T/C/S live</text>
+  <text x="760" y="148" text-anchor="middle" font-size="12" fill="#3d5560">fxscan adda: AD in, DA out</text>
+  <rect x="150" y="210" width="600" height="64" rx="12" fill="#ffffff" stroke="#d3dae3"/>
+  <text x="450" y="236" text-anchor="middle" font-size="13" fill="#1d2530">Every row starts with LDI M0, M1, M2 ... so the stored program cuts into rows</text>
+  <text x="450" y="256" text-anchor="middle" font-size="13" fill="#1d2530">without knowing any unknown encoding. One unknown per row, odd numbers everywhere.</text>
+</svg>

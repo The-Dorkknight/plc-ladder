@@ -166,5 +166,45 @@ class TestServer(unittest.TestCase):
         self.assertEqual(r["bytes"].replace(" ", ""), "022403c50f00")
 
 
+class TestTreeModel(unittest.TestCase):
+    """The expression-tree model shared by the Ladder, Schematic and Logic views (children under "c")."""
+    def il(self, expr, out=None):
+        r = ladder.compile_ladder({"rungs": [{"expr": expr, "outputs": [out or {"t": "out", "dev": "Y0"}]}]})
+        self.assertEqual(r["errors"], [])
+        return r["il"]
+
+    @staticmethod
+    def c(t, d):
+        return {"k": "c", "t": t, "dev": d}
+
+    def test_parallel_of_series(self):
+        c = self.c
+        e = {"k": "p", "c": [{"k": "s", "c": [c("no", "X0"), c("no", "X1")]}, {"k": "s", "c": [c("no", "X2"), c("no", "X3")]}]}
+        self.assertEqual(self.il(e), ["LD X0", "AND X1", "LD X2", "AND X3", "ORB", "OUT Y0", "END"])
+
+    def test_not_group_is_inv(self):
+        c = self.c
+        e = {"k": "n", "c": [{"k": "s", "c": [c("no", "X4"), c("no", "X5")]}]}
+        self.assertEqual(self.il(e), ["LD X4", "AND X5", "INV", "OUT Y0", "END"])
+
+    def test_double_not_cancels(self):
+        e = {"k": "n", "c": [{"k": "n", "c": [self.c("no", "X0")]}]}
+        self.assertEqual(self.il(e), ["LD X0", "OUT Y0", "END"])
+
+    def test_xor_shape(self):
+        c = self.c
+        e = {"k": "p", "c": [{"k": "s", "c": [c("no", "X4"), c("nc", "X5")]}, {"k": "s", "c": [c("nc", "X4"), c("no", "X5")]}]}
+        self.assertEqual(self.il(e), ["LD X4", "ANI X5", "LDI X4", "AND X5", "ORB", "OUT Y0", "END"])
+
+    def test_series_with_parallel(self):
+        c = self.c
+        e = {"k": "s", "c": [{"k": "p", "c": [c("no", "X0"), c("no", "Y0")]}, c("nc", "X1")]}
+        self.assertEqual(self.il(e), ["LD X0", "OR Y0", "ANI X1", "OUT Y0", "END"])
+
+    def test_legacy_groups_still_compile(self):
+        r = ladder.compile_ladder({"rungs": [{"groups": [{"parallel": [{"t": "no", "dev": "X2"}]}], "outputs": [{"t": "out", "dev": "Y3"}]}]})
+        self.assertEqual(r["bytes"].replace(" ", ""), "022403c50f00")
+
+
 if __name__ == "__main__":
     unittest.main()

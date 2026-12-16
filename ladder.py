@@ -134,51 +134,113 @@ def compile_output(o, rung_no, notes):
     raise LadderError(f"rung {rung_no}: unknown output {t}")
 
 
+INV = 0xFFFD
+
+
+# ------------------------------------------------------------------------------------------------ expression trees
+# A rung's condition is a boolean tree shared by the Ladder, Schematic and Logic-gate views:
+#   {"k":"c","t":"no"|"nc","dev":"X0"}   contact (NO = the input, NC = its inverse)
+#   {"k":"s","a":[...]}                  series   = AND
+#   {"k":"p","a":[...]}                  parallel = OR
+#   {"k":"n","a":[node]}                 NOT of a whole block (compiled with INV)
+# Older models used rung["groups"] (series of parallel contacts); expr_from_groups converts them.
+
+def expr_from_groups(groups):
+    blocks = []
+    for g in groups or []:
+        cs = [{"k": "c", "t": c.get("t", "no"), "dev": c["dev"]} for c in g.get("parallel", [])]
+        if cs:
+            blocks.append(cs[0] if len(cs) == 1 else {"k": "p", "a": cs})
+    return normalize(None if not blocks else blocks[0] if len(blocks) == 1 else {"k": "s", "a": blocks})
+
+
+def normalize(n):
+    """Flatten nested series/parallel, collapse single-child blocks, drop empty ones. Returns the node or None."""
+    if not n:
+        return None
+    k = n.get("k")
+    if k == "c":
+        return n
+    kids = []
+    for ch in n.get("a", n.get("c", [])):
+        ch = normalize(ch)
+        if ch is None:
+            continue
+        if k in ("s", "p") and ch["k"] == k:
+            kids += ch["a"]
+        else:
+            kids.append(ch)
+    if not kids:
+        return None
+    if k == "n":
+        return kids[0]["a"][0] if kids[0]["k"] == "n" else {"k": "n", "a": [kids[0]]}   # NOT NOT x = x
+    return kids[0] if len(kids) == 1 else {"k": k, "a": kids}
+
+
+def rung_expr(rung):
+    if "expr" in rung:
+        return normalize(rung["expr"])
+    return expr_from_groups(rung.get("groups", []))
+
+
+def _contact_il(c, op_pair):
+    opn = op_pair[0] if c.get("t", "no") == "no" else op_pair[1]
+    return opn, f"{opn} {c['dev'].upper()}", device_word(opn, c["dev"])
+
+
+def emit_expr(n, out):
+    """Append (il_line, [words]) for node n, leaving its value in the accumulator, as a fresh block (LD...)."""
+    k = n["k"]
+    if k == "c":
+        _o, line, w = _contact_il(n, ("LD", "LDI"))
+        out.append((line, [w]))
+        return
+    if k == "n":
+        emit_expr(n["a"][0], out)
+        out.append(("INV", [INV]))
+        return
+    join_leaf, join_block = (("AND", "ANI"), "ANB") if k == "s" else (("OR", "ORI"), "ORB")
+    kids = n["a"]
+    emit_expr(kids[0], out)
+    for ch in kids[1:]:
+        if ch["k"] == "c":
+            _o, line, w = _contact_il(ch, join_leaf)
+            out.append((line, [w]))
+        else:
+            emit_expr(ch, out)
+            out.append((join_block, [ANB if k == "s" else ORB]))
+
+
 def compile_ladder(model):
-    """Returns dict(il=[...], words=[...], bytes=b'...', errors=[...]). Never raises; errors are collected per rung."""
+    """Returns dict(il=[...], words=[...], bytes='..', errors=[...], warnings=[...], spans=[...]). Never raises."""
     il, words, errors, notes, spans = [], [], [], set(), []
-    rungs = model.get("rungs", [])
-    for ri, rung in enumerate(rungs):
-        groups = rung.get("groups", [])
+    for ri, rung in enumerate(model.get("rungs", [])):
         outputs = rung.get("outputs", [])
+        try:
+            expr = rung_expr(rung)
+        except (KeyError, TypeError, AttributeError) as e:
+            errors.append(f"rung {ri + 1}: bad contact data ({e})")
+            continue
         if not outputs:
             errors.append(f"rung {ri + 1}: not terminated - press the arrow on the right rail to connect a coil")
-        if not groups and outputs:
+        if expr is None and outputs:
             errors.append(f"rung {ri + 1}: has an output but no contacts")
-        rung_il, rung_words, rung_spans = [], [], []
+        steps = []
         try:
-            for gi, group in enumerate(groups):
-                par = group.get("parallel", [])
-                if not par:
-                    raise LadderError(f"rung {ri + 1}: empty group")
-                # first contact of the group
-                for ci, c in enumerate(par):
-                    role = "first" if ci == 0 else "parallel"
-                    if gi > 0 and ci == 0:
-                        role = "first" if len(par) > 1 else "series"
-                    opn = CONTACT_OP[c.get("t", "no")][role if role != "series" else "series"]
-                    rung_il.append(f"{opn} {c['dev'].upper()}")
-                    rung_words.append(device_word(opn, c["dev"]))
-                    rung_spans.append(1)
-                # a parallel block that started with LD needs ANB to join the previous group
-                if gi > 0 and len(par) > 1:
-                    rung_il.append("ANB")
-                    rung_words.append(ANB)
-                    rung_spans.append(1)
+            if expr is not None:
+                emit_expr(expr, steps)
             for o in outputs:
-                line, ws = compile_output(o, ri + 1, notes)
-                rung_il.append(line)
-                rung_words += ws
-                rung_spans.append(len(ws))
+                steps.append(compile_output(o, ri + 1, notes))
         except LadderError as e:
             errors.append(str(e))
             continue
         except KeyError as e:
             errors.append(f"rung {ri + 1}: missing {e}")
             continue
-        il += rung_il
-        words += rung_words
-        spans += rung_spans
+        for line, ws in steps:
+            il.append(line)
+            words += ws
+            spans.append(len(ws))
     il.append("END")
     words.append(END)
     spans.append(1)
